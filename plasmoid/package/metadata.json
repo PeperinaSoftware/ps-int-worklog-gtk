@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Claude (Anthropic) for LSPaninka"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Weekly calendar combining Jira and Clockify worklogs with drag-to-log",
+        "Description[es]": "Calendario semanal con worklogs de Jira y Clockify, drag para crear",
+        "EnabledByDefault": true,
+        "Icon": "view-calendar-week",
+        "Id": "org.kde.plasma.jiraworklog",
+        "License": "MIT",
+        "Name": "Jira / Clockify Worklog Calendar",
+        "Name[es]": "Calendario de horas Jira / Clockify",
+        "Version": "0.12.0-plasma6",
+        "Website": "https://github.com/lspaninka/kde-todo-1"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,123 +1,131 @@
-# Worklog Calendar — GTK 4 / libadwaita (Vala)
+# Worklog Calendar Suite (Jira & Clockify)
 
-Aplicación de escritorio para **Ubuntu 24.04 (GNOME)** que muestra una **vista
-semanal** (Domingo a Sábado) con tus **worklogs** de **Jira** y **Clockify**.
-Es la reescritura nativa en **GTK 4 + libadwaita + Vala** del plasmoide
-`Jira / Clockify Worklog Calendar` que hicimos para KDE Plasma 5.
+Suite multiplataforma de calendario semanal (Domingo a Sábado) para registrar, visualizar y sincronizar **worklogs de Jira** y **time entries de Clockify**, con soporte de **múltiples instancias de Jira**, **Google Calendar** en segundo plano, **anillos de progreso de Sprint y Horas**, **heatmap mensual** y **tabla de subtareas**.
 
-Funciona de dos maneras al mismo tiempo:
+Este repositorio ofrece dos implementaciones nativas según tu entorno de escritorio:
 
-1. **Aplicación completa** — una ventana de escritorio redimensionable
-   (`Worklog Calendar`) que abrís desde el menú de aplicaciones o el dock.
-2. **Ventanita flotante** — un **reloj blanco** en la barra superior; al
-   hacerle clic se abre una ventana chica de **1000 × 700 px** con toda la
-   pantalla de Jira/Clockify a escala (planilla, anillos, heatmap, sincronizar
-   y un botón para saltar a la app completa).
+| Edición | Tecnologías | Entornos recomendados | Ubicación |
+|---|---|---|---|
+| **GTK 4 / libadwaita** | Vala, GTK 4, libadwaita, libsoup-3.0 | Ubuntu / GNOME, XFCE, Linux Mint | Raíz (`src/`, `meson.build`) |
+| **KDE Plasma 6 Plasmoid** *(Actualizado)* | QML, Qt 6, Kirigami, PlasmaComponents 3 | KDE Plasma 6.x (Arch, CachyOS, Fedora KDE 40+, Neon, Kubuntu 24.10+) | Subcarpeta `plasmoid/` |
 
-La app **sigue corriendo en segundo plano** cuando cerrás cualquiera de las dos
-ventanas (desde el dock o el botón ✕). Para **salir de verdad** hacés **clic
-derecho en el reloj de la barra superior → Salir** (o `Ctrl+Q` / el menú
-hamburguesa de la app → *Salir*).
+> **Nota sobre versiones de KDE:** El plasmoide original fue creado para el entorno anterior (KDE Plasma 5 / Qt 5). Esta versión ubicada en `plasmoid/` fue **completamente modernizada y portada a KDE Plasma 6 (Qt 6 / Kirigami / PlasmoidItem)**, eliminando las APIs obsoletas de Plasma 5 e incorporando soporte nativo para Wayland y las nuevas funcionalidades Multi-Jira.
 
 ![arquitectura](docs/overview.svg)
 
 ---
 
-## Qué incluye
+## Características principales
 
-| Componente | Descripción |
-|---|---|
-| **La planilla** | Grilla semanal de 30 min por fila. Modo **9h** (09:00–18:00) o **24h**. Arrastrá para crear, clic para editar, arrastrá un bloque para moverlo, los bordes para redimensionar. Botón derecho → *Duplicar / Editar*. |
-| **Tres fuentes** | **Jira** (lila), **Clockify** (verde) o **Jira / Clockify** combinado (día partido al medio). El menú de la barra de herramientas cambia entre ellas. |
-| **Los anillos** | Gauges de **Sprint** (% transcurrido) y **Horas** (% cargado sobre el total del sprint), con animación de llenado. |
-| **El heatmap** | Tabla mensual de horas por día (fila Clockify + fila Jira), coloreada de gris→rojo→amarillo→verde. Clic en un día salta a esa semana. |
-| **Tabla de subtareas** | Lista de tus subtareas (JQL configurable) con estado, horas restantes y menú para cambiar de estado o abrir en Jira. |
-| **Sincronizar** | Botón ↻ que refresca la semana visible. En modo combinado aparece **Jira → Clockify** para replicar cada worklog de Jira como entrada de Clockify. |
-| **Configurable** | Preferencias completas (credenciales, JQL, sprint, ventana, segundo plano) guardadas en **GSettings**. |
-
-El panel inferior (anillos / subtareas / heatmap) se cambia con la tira de
-botones verticales a su derecha.
-
-### Novedades de la Release 2
-
-Ver [NOTES_REL_2.md](NOTES_REL_2.md) para el detalle.
-
-| Feature | Descripción |
-|---|---|
-| **Segunda instancia de Jira** | Dos cuentas de Jira a la vez, cada una con su color; modal con pestañas *Jira 1 / Jira 2*; sync por-instancia a proyectos de Clockify distintos. |
-| **Google Calendar (solo lectura)** | Tus eventos como bloques translúcidos detrás del worklog (hasta 3 calendarios con color). Toggle en el header; autorización por código de dispositivo en *Preferencias → Google*. Ver [docs/GOOGLE_CALENDAR.md](docs/GOOGLE_CALENDAR.md). |
-| **Contornos de solape** | Bloques que se pisan el mismo día se marcan con contorno **naranja** (Jira) / **dorado** (Clockify). |
+- **Grilla interactiva semanal**: Slots de 30 minutos, vista de 9h (09:00–18:00) o 24h. Arrastrá para crear, redimensionar bordes o mover bloques de día y hora. Menú contextual con clic derecho (Duplicar / Editar / Eliminar).
+- **Tres modos de fuente**:
+  - **Jira** (lila): Worklogs vía Jira Cloud REST API v3.
+  - **Clockify** (verde claro / color por proyecto): Time entries vía Clockify API v1.
+  - **Jira / Clockify combinado**: Día dividido en dos mitades (Jira a la izquierda, Clockify a la derecha).
+- **Multi-Jira (Jira 1 y Jira 2)**:
+  - Soporte de 2 instancias simultáneas de Jira con credenciales independientes (ej. cliente COMARB + soporte Peperina).
+  - Nombres/etiquetas personalizables (por defecto `Jira 1` y `Jira 2`) y colores diferenciados para cada una (incluyendo color personalizado para Clockify).
+  - Modal de carga con pestañas de instancias, selector de orden y acceso directo a **tickets recientes** imputados en la semana.
+  - Mapeo independiente de proyectos para sincronización Jira → Clockify (Jira 1 → Proyecto A, Jira 2 → Proyecto B).
+  - Selector en panel inferior para alternar qué Jira gobierna los anillos de Sprint y Horas, subtareas/tickets y heatmap.
+- **Control de horas y productividad**:
+  - **Tooltip de desglose semanal**: Al pasar el cursor sobre los totales en el pie, muestra el desglose exacto de horas por ticket/proyecto.
+  - **Alertas de Daily Goal**: Resaltado visual en días laborales si se cumplió el objetivo diario, si faltan horas o si el día quedó vacío.
+- **Google Calendar (solo lectura)**: Proyecta los eventos de tu calendario de Google en segundo plano como bloques translúcidos inamovibles (hasta 3 calendarios con colores). Autenticación segura mediante OAuth 2.0 Device Flow (sin necesidad de servidores locales).
+- **Panel inferior multifunción**:
+  - **Anillos (Sprint & Horas)**: Indicador de tiempo transcurrido del sprint y porcentaje de horas quemadas sobre el estimado disponible con desglose por ticket.
+  - **Tabla de subtareas**: Visualización de subtareas asignadas con estado, estimaciones restantes y transiciones de estado directas.
+  - **Heatmap mensual**: Vista de pájaro con totales diarios de Jira y Clockify coloreados por carga de trabajo. Clic en un día salta a esa semana.
+- **Sincronización Jira → Clockify**: Botón con un clic para replicar automáticamente cada worklog en su proyecto mapeado de Clockify evitando duplicados.
 
 ---
 
-## Instalación
+## 1. Instalación en KDE Plasma 6 (Plasmoide)
 
-### Dependencias (Ubuntu 24.04)
+El plasmoide nativo de KDE Plasma 6 se encuentra en la subcarpeta `plasmoid/`. Es **QML puro** sobre Qt 6 y Kirigami, sin dependencias de compilación.
 
+> **Diferencias con Plasma 5:**
+> Si venías usando la versión antigua de Plasma 5, esta versión actualizada para **Plasma 6** incluye:
+> - Migración completa de `metadata.desktop` a `metadata.json` (`KPlugin` / `X-Plasma-API-Minimum-Version: 6.0`).
+> - Reemplazo de módulos deprecados (`PlasmaCore` y `PlasmaComponents 2`) por `org.kde.kirigami` y `org.kde.plasma.components` modernos.
+> - Estructura raíz `PlasmoidItem` nativa con soporte robusto de popups en Wayland.
+> - Instalación y actualización mediante `kpackagetool6`.
+
+### Requisitos
+- KDE Plasma 6.x (`plasma-workspace` y `kpackagetool6`).
+- Credenciales de Jira / Clockify.
+
+### Pasos de instalación
+```bash
+cd plasmoid
+./install.sh            # Instala o actualiza el paquete en ~/.local/share/plasma/plasmoids
+./install.sh --dev      # Instala mediante symlink (ideal para desarrollo)
+./install.sh --uninstall # Desinstala el widget
+```
+
+Una vez instalado:
+1. Hacé clic derecho en tu panel o escritorio de Plasma → **Añadir widgets…**
+2. Buscá **Jira / Clockify Worklog Calendar** y arrastralo al panel o escritorio.
+3. Hacé clic derecho sobre el ícono → **Configurar…** para cargar tus credenciales de Jira, Clockify o Google Calendar.
+
+> **Nota:** La documentación detallada del plasmoide se encuentra en [`plasmoid/README.md`](plasmoid/README.md).
+
+---
+
+## 2. Instalación en GNOME (Ubuntu 24.04 / Debian)
+
+La versión GTK 4 corre como aplicación completa y además integra un reloj flotante en la barra de estado superior.
+
+### Dependencias
 ```bash
 sudo apt install meson ninja-build valac \
   libgtk-4-dev libadwaita-1-dev libsoup-3.0-dev libjson-glib-dev libgee-0.8-dev \
   gnome-shell-extension-appindicator
 ```
+(o ejecutá `./install.sh --deps`).
 
-(o `./install.sh --deps`).
-
-> El reloj en la barra superior usa el protocolo **StatusNotifierItem**. En
-> GNOME hace falta la extensión **Ubuntu AppIndicators** (paquete
-> `gnome-shell-extension-appindicator`, ya viene en Ubuntu):
->
+> Para el reloj en la barra superior de GNOME, habilitá la extensión de AppIndicators:
 > ```bash
 > gnome-extensions enable ubuntu-appindicators@ubuntu.com
 > ```
->
-> y reiniciar GNOME Shell (`Alt+F2` → `r` en X11; cerrar sesión en Wayland).
-> **Guía completa, verificación y troubleshooting en
-> [docs/SYSTEM_TRAY.md](docs/SYSTEM_TRAY.md).**
 
 ### Compilar e instalar
-
 ```bash
-cd worklog-gtk
-./install.sh            # instala en ~/.local (sin root)
-./install.sh --run      # instala y lanza
-./install.sh --system   # instala en /usr (con sudo)
+./install.sh            # Instala en ~/.local (sin permisos root)
+./install.sh --run      # Compila, instala y ejecuta
+./install.sh --system   # Instala a nivel de sistema en /usr (requiere sudo)
 ./install.sh --uninstall
 ```
 
-O a mano con Meson:
+---
+
+## 3. Instalación en Xfce / Xubuntu
+
+La aplicación es **GTK 4 + libadwaita** independiente del escritorio y corre de forma nativa en Xfce sin extensiones extras.
 
 ```bash
-meson setup build --prefix ~/.local
-ninja -C build
-meson install -C build
+./install-xfce.sh --deps   # Dependencias de compilación + soporte StatusNotifier de Xfce
+./install-xfce.sh --run    # Compila, instala en ~/.local y ejecuta
 ```
 
-Luego buscá **Worklog Calendar** en el menú de aplicaciones, o ejecutá
-`io.github.peperina.WorklogCalendar`.
+En Xfce, agregá el elemento **"Status Notifier Plugin"** a tu panel para disfrutar del menú y ventana emergente del reloj.
 
 ---
 
-## Xfce / Xubuntu
+## Documentación detallada
 
-La app es **GTK 4 + libadwaita**, librerías independientes del escritorio, así
-que **corre igual en Xfce** (Xubuntu, Linux Mint XFCE, etc.). Xubuntu 24.04 usa
-la misma base que Ubuntu 24.04, con los mismos repos.
+- [`docs/CONFIGURACION.md`](docs/CONFIGURACION.md) — Configuración general de preferencias.
+- [`docs/JIRA.md`](docs/JIRA.md) — Configuración de Jira, endpoints y estrategias de Sprint.
+- [`docs/CLOCKIFY.md`](docs/CLOCKIFY.md) — Configuración de API keys y mapeo de proyectos en Clockify.
+- [`docs/GOOGLE_CALENDAR.md`](docs/GOOGLE_CALENDAR.md) — Guía paso a paso para configurar Google Calendar con OAuth Device Code.
+- [`docs/SYSTEM_TRAY.md`](docs/SYSTEM_TRAY.md) — Detalles del reloj flotante en la bandeja del sistema y diferencias X11/Wayland.
+- [`plasmoid/README.md`](plasmoid/README.md) — Guía específica del Plasmoide para KDE Plasma 6.
 
-Hay un instalador dedicado que **no** trae dependencias de GNOME y en su lugar
-configura la bandeja del panel de Xfce:
+---
 
-```bash
-cd worklog-gtk
-./install-xfce.sh --deps   # deps de compilación + plugin SNI del panel Xfce
-./install-xfce.sh --run    # compila, instala en ~/.local y lanza
-```
+## Licencia
 
-> Usá `install-xfce.sh` en Xfce en vez de `install.sh --deps`: este último
-> instala `gnome-shell-extension-appindicator`, que en Xfce no sirve.
-
-**El reloj de la barra funciona de forma nativa en Xfce** (soporte
-StatusNotifierItem del panel), sin la extensión de GNOME. Solo asegurate de
-tener el plugin en el panel:
+MIT — ver [LICENSE](LICENSE).
 
 1. Instalalo (lo hace `install-xfce.sh --deps`), o a mano:
    ```bash
