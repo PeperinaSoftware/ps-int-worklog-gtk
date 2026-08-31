@@ -19,7 +19,7 @@ jobs:
           - platform: 'windows-latest'
             args: ''
           - platform: 'macos-latest'
-            args: ''
+            args: '--target universal-apple-darwin'
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -35,6 +35,8 @@ jobs:
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Install Linux dependencies (Ubuntu)
         if: matrix.platform == 'ubuntu-22.04'
@@ -52,6 +54,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: './desktop'
+          args: ${{ matrix.args }}
           tagName: ${{ github.ref_name }}
           releaseName: 'Worklog Calendar v__VERSION__'
           releaseBody: |
@@ -59,8 +62,9 @@ jobs:
 
             Descarga el instalador correspondiente a tu sistema operativo:
             - **Windows**: `Worklog Calendar_..._x64_en-US.msi` o `.exe`
-            - **Linux (Ubuntu/Debian)**: `worklog-calendar_..._amd64.deb`
-            - **Linux (Fedora/RHEL)**: `worklog-calendar-...-1.x86_64.rpm`
-            - **macOS**: `Worklog Calendar_..._universal.dmg` o `.app.tar.gz`
+            - **Linux (Ubuntu / Debian / Mint)**: `worklog-calendar_..._amd64.deb`
+            - **Linux (Fedora / RHEL / openSUSE)**: `worklog-calendar-...-1.x86_64.rpm`
+            - **Linux Universal (CachyOS / Arch / Manjaro)**: `worklog-calendar-...-amd64.tar.gz` o binario
+            - **macOS (Intel & Apple Silicon)**: `Worklog Calendar_..._universal.dmg`
           releaseDraft: false
           prerelease: false
