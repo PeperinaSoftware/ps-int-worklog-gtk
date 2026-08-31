@@ -50,6 +50,34 @@ Los binarios precompilados están disponibles para descarga en la pestaña de **
 
 ---
 
+## 🚀 Despliegue y Nuevos Releases (CI/CD Automático)
+
+El proyecto cuenta con un flujo automatizado en **GitHub Actions** (`.github/workflows/release.yml`) que compila en paralelo para **Windows**, **Linux** y **macOS**, publicando los instaladores directamente en la pestaña **Releases**.
+
+### ¿Cómo publicar una nueva versión?
+
+1. **Haz tus cambios y súbelos a tu rama de trabajo:**
+   ```bash
+   git add .
+   git commit -m "feat: descripción de los cambios"
+   git push origin feature/tauri-desktop
+   ```
+
+2. **Crea y sube un Tag de versión (ejemplo `v1.0.2`):**
+   ```bash
+   git tag v1.0.2
+   git push origin v1.0.2
+   ```
+
+3. **¡Listo!** GitHub Actions detectará el tag automáticamente y en ~5 minutos generará y adjuntará todos los instaladores en [Releases de GitHub](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases):
+   - **Windows:** `.exe` (instalador directo) y `.msi`
+   - **Linux:** `.AppImage` (universal sin dependencias), `.deb` (Ubuntu/Debian) y `.rpm` (Fedora/RedHat)
+   - **macOS:** `.dmg` (Universal para Intel y Apple Silicon M1/M2/M3)
+
+> **Nota:** Los `git push` normales a la rama **no** compilan ni crean releases, evitando consumir minutos innecesarios. Solo se dispara el proceso al pushear un tag (`v*`) o mediante el botón manual **"Run workflow"** en la pestaña *Actions* de GitHub.
+
+---
+
 ## 🛠️ Desarrollo y Compilación desde Código Fuente
 
 ### Requisitos previos:

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AppConfig } from '../types';
-import { getMyself } from '../services/jira';
+import { getMyself, testJiraConnection } from '../services/jira';
 import { getUser } from '../services/clockify';
 import { testGoogleCalendar, listGoogleCalendars, GoogleCalendarItem } from '../services/googleCalendar';
 import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck, RefreshCw } from 'lucide-react';
@@ -39,16 +39,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const token = instance === 1 ? form.jira1Token : form.jira2Token;
     const name = instance === 1 ? (form.jira1Name || 'Jira 1') : (form.jira2Name || 'Jira 2');
 
-    if (!site || !email || !token) {
-      setTestResult({ msg: `Completá URL, Email y Token de ${name} antes de probar.`, ok: false });
-      return;
-    }
-
-    const accountId = await getMyself(site, email, token);
-    if (accountId) {
-      setTestResult({ msg: `✓ Conexión exitosa con ${name}. Account ID: ${accountId}`, ok: true });
+    const res = await testJiraConnection(site, email, token);
+    if (res.ok) {
+      setTestResult({ msg: `✓ Conexión exitosa con ${name} (${res.displayName || 'OK'}). Account ID: ${res.accountId}`, ok: true });
     } else {
-      setTestResult({ msg: `✗ Error al conectar con ${name}. Revisá la URL, el Email y el Token.`, ok: false });
+      setTestResult({ msg: `✗ Error al conectar con ${name}: ${res.error}`, ok: false });
     }
   };
 

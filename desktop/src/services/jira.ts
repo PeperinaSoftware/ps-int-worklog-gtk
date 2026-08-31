@@ -14,7 +14,10 @@ function authHeader(email: string, token: string): Record<string, string> {
 
 export function cleanSite(site: string): string {
   let s = (site || '').trim();
-  if (s.endsWith('/')) s = s.slice(0, -1);
+  while (s.endsWith('/')) s = s.slice(0, -1);
+  if (s && !s.startsWith('http://') && !s.startsWith('https://')) {
+    s = 'https://' + s;
+  }
   return s;
 }
 
@@ -85,6 +88,32 @@ export async function getMyself(site: string, email: string, token: string): Pro
     return res.json.accountId;
   }
   return null;
+}
+
+export async function testJiraConnection(
+  site: string,
+  email: string,
+  token: string
+): Promise<{ ok: boolean; accountId?: string; displayName?: string; error?: string }> {
+  const s = cleanSite(site);
+  if (!s || !email || !token) {
+    return { ok: false, error: 'Completá URL, Email y Token antes de probar.' };
+  }
+  const res = await request(`${s}/rest/api/3/myself`, {
+    headers: authHeader(email, token),
+  });
+  if (res.ok && res.json && res.json.accountId) {
+    return {
+      ok: true,
+      accountId: res.json.accountId,
+      displayName: res.json.displayName || res.json.emailAddress || 'Usuario Jira',
+    };
+  }
+  const errDetail = res.status ? `HTTP ${res.status}: ${res.text || 'Credenciales inválidas o no autorizado'}` : res.text;
+  return {
+    ok: false,
+    error: errDetail || 'Error de conexión',
+  };
 }
 
 export async function fetchWeekWorklogs(

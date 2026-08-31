@@ -12,7 +12,8 @@
   "app": {
     "windows": [
       {
-        "title": "Jira / Clockify Worklog Calendar",
+        "label": "main",
+        "title": "Worklog Calendar",
         "width": 1240,
         "height": 840,
         "minWidth": 880,
@@ -28,6 +29,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": {
+      "frameworks": [],
+      "minimumSystemVersion": "10.15"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -44,6 +44,30 @@ O desde el menú de aplicaciones de tu escritorio buscando **"Worklog Calendar"*
 
 ---
 
+## 🚀 Despliegue y Nuevos Releases (GitHub Actions)
+
+El proyecto cuenta con un workflow automatizado en **GitHub Actions** (`.github/workflows/release.yml`) que compila en paralelo para **Windows**, **Linux** y **macOS**, publicando los instaladores listos en [Releases de GitHub](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases).
+
+### Pasos para publicar una nueva versión:
+
+1. **Guardar y pushear cambios a la rama:**
+   ```bash
+   git add .
+   git commit -m "feat: mejoras aplicadas"
+   git push origin feature/tauri-desktop
+   ```
+
+2. **Crear y pushear el Tag de versión:**
+   ```bash
+   git tag v1.0.2
+   git push origin v1.0.2
+   ```
+
+3. **Descargar y probar:**
+   En ~5 minutos el release estará publicado con todos los paquetes (`.exe`, `.msi`, `.AppImage`, `.deb`, `.rpm`, `.dmg`).
+
+---
+
 ## Desarrollo y Compilación desde Código Fuente
 
 ### Requisitos previos:
