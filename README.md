@@ -37,6 +37,7 @@ Este repositorio ofrece dos implementaciones nativas según tu entorno de escrit
   - **Tabla de subtareas**: Visualización de subtareas asignadas con estado, estimaciones restantes y transiciones de estado directas.
   - **Heatmap mensual**: Vista de pájaro con totales diarios de Jira y Clockify coloreados por carga de trabajo. Clic en un día salta a esa semana.
 - **Sincronización Jira → Clockify**: Botón con un clic para replicar automáticamente cada worklog en su proyecto mapeado de Clockify evitando duplicados.
+- **Imputación 1 a 1 Clockify → Jira**: Botón directo en cada bloque de Clockify con detección automática de tickets (`PS-201`, `COMARB-45`, etc.) y confirmación interactiva para imputar horas de forma segura sin riesgo de duplicaciones masivas.
 
 ---
 

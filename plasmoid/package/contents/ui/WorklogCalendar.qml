@@ -45,6 +45,7 @@ Item {
     signal duplicateJiraRequested(var entry)
     signal duplicateJira2Requested(var entry)
     signal duplicateClockifyRequested(var entry)
+    signal sendClockifyToJiraRequested(var entry)
 
     function _emitChange(entry, newStartMs, newDurationSec, kind) {
         // Clamp to the visible week so a wild drag can't log on day -1
@@ -731,6 +732,7 @@ Item {
                             onResizeTopRequested:    function(dy, fine) { cal._handleResizeTop(entry, dy, "clockify", fine); }
                             onResizeBottomRequested: function(dh, fine) { cal._handleResizeBottom(entry, dh, "clockify", fine); }
                             onDuplicateRequested:    function() { cal.duplicateClockifyRequested(entry); }
+                            onSendToJiraRequested:   function() { cal.sendClockifyToJiraRequested(entry); }
                         }
                     }
                 }

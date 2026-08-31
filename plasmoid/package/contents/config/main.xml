@@ -175,6 +175,10 @@
             <min>0</min>
             <max>24</max>
         </entry>
+        <entry name="worklogPickerPreset" type="String">
+            <label>Preset filter for the issue picker in the worklog modal: "my-open" (Mis tareas abiertas), "my-all" (Todas mis tareas incl. cerradas), "all-open" (Todas las tareas del proyecto abiertas), "all-recent" (Todas las tareas recientes de cualquier asignado), "custom" (JQL manual).</label>
+            <default>my-open</default>
+        </entry>
         <entry name="worklogIssueJql" type="String">
             <label>JQL used to populate the issue picker in the new-worklog modal</label>
             <default>assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC</default>

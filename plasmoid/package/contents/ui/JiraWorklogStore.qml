@@ -285,12 +285,31 @@ QtObject {
     // Issue picker (for the new-worklog modal)
     // ------------------------------------------------------------------
 
-    function fetchAssignableIssues(callback) {
+    function fetchAssignableIssues(scopeOrIncludeDone, callback) {
+        if (typeof scopeOrIncludeDone === "function") {
+            callback = scopeOrIncludeDone;
+            scopeOrIncludeDone = "my-open";
+        }
+        if (!callback) callback = function() {};
         var creds = _creds();
         if (!creds) { callback(false); return; }
 
         var pc = plasmoidApi.configuration;
-        var jql = (pc.worklogIssueJql || "assignee = currentUser() AND statusCategory != Done").trim();
+        var jql = "";
+
+        if (scopeOrIncludeDone === "my-all" || scopeOrIncludeDone === true) {
+            jql = "assignee = currentUser() ORDER BY updated DESC";
+        } else if (scopeOrIncludeDone === "all-open") {
+            jql = "statusCategory != Done ORDER BY updated DESC";
+        } else if (scopeOrIncludeDone === "all-recent") {
+            jql = "updated >= -30d ORDER BY updated DESC";
+        } else if (scopeOrIncludeDone === "my-open") {
+            jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC";
+        } else {
+            // "custom" or configured fallback
+            jql = (pc.worklogIssueJql || "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC").trim();
+        }
+
         var max = Math.max(10, Math.min(200, pc.worklogIssueMax | 0 || 50));
 
         var url = creds.site + "/rest/api/3/search/jql?jql=" +
@@ -735,8 +754,26 @@ QtObject {
         });
     }
 
-    // GET /rest/api/3/issue/{key} → full issue for the detail modal.
-    // Returns a normalised object (already plain text for description).
+    // Validates whether an issue key actually exists on this Jira instance
+    function validateIssueKey(issueKey, callback) {
+        if (!callback) callback = function() {};
+        var creds = _creds();
+        if (!creds || !issueKey) { callback(false, null); return; }
+        var url = creds.site + "/rest/api/3/issue/" + encodeURIComponent(issueKey) + "?fields=summary";
+        _jiraGet(url, creds, function(code, body) {
+            if (code === 200) {
+                try {
+                    var d = JSON.parse(body);
+                    var summary = (d.fields && d.fields.summary) || "";
+                    callback(true, { key: d.key || issueKey, summary: summary });
+                } catch (e) {
+                    callback(true, { key: issueKey, summary: "" });
+                }
+            } else {
+                callback(false, null);
+            }
+        });
+    }
     function fetchIssueDetail(issueKey, callback) {
         if (!callback) callback = function() {};
         var creds = _creds();

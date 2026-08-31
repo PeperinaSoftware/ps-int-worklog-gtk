@@ -62,6 +62,7 @@ Un solo ícono de calendario en el panel. Clic abre el popup.
 |---|---|---|
 | Modo de vista | `9h` | `9h` = 09:00–18:00 ; `24h` = 00:00–24:00 |
 | Auto-sincronización | `60s` | Intervalo automático: desactivado, 30s, 60s (1m), 2m, 5m, 10m, 15m. Configurable también desde la flecha del botón de sync en el header. |
+| Filtro de tareas en modal | `Mis abiertas` | Presets limpios: *Mis tareas abiertas*, *Mis tareas (todas incl. cerradas)*, *Todas las abiertas del equipo*, *Recientes de todos* o *Personalizado*. |
 | Ancho/alto popup | 1100 × 650 | en píxeles |
 | Objetivo diario (h) | 8 | usado para el diff de la fila de totales |
 | JQL del picker | `assignee = currentUser() AND statusCategory != Done` | para el modal de crear worklog de Jira |
@@ -132,6 +133,16 @@ Lógica:
 3. Muestra `created / skipped / failed` en la barra de estado.
 
 Después del sync se refresca automáticamente la semana.
+
+---
+
+## Imputación interactiva 1 a 1: Clockify → Jira
+
+Para imputar de forma segura sin riesgo de duplicar ni sobreescribir horas masivamente en clientes externos:
+- **Detección inteligente de tickets**: Al pasar el mouse por un bloque de Clockify o abrir su edición, aparece el botón directo **"Imputar en Jira…"** (`→`).
+- **Extracción automática**: El sistema detecta códigos de ticket (ej. `PS-201`, `COMARB-45`, `TOY-12`) en la descripción o proyecto de Clockify y pre-selecciona la instancia de Jira adecuada.
+- **Soporte de tickets cerrados / resueltos**: Si el caso ya fue cerrado en Jira, el sistema lo valida en tiempo real y lo deja imputar de todos modos. Además, en el modal de carga se incluye el botón **"Cerradas"** para listar casos finalizados o escribir directamente el código del ticket en el buscador y presionar Enter para traerlo.
+- **Confirmación antes de enviar**: Abre el modal de carga de Jira con el ticket detectado, horario y descripción listos para verificar, ajustar o cambiar de Jira antes de confirmar el registro.
 
 ---
 

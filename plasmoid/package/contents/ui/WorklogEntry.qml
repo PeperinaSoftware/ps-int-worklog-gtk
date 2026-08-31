@@ -61,6 +61,8 @@ Rectangle {
     signal resizeBottomRequested(real deltaH, bool fine)
     // Duplicate button in the top-right corner.
     signal duplicateRequested()
+    // Send Clockify entry to Jira (1-by-1 imputation).
+    signal sendToJiraRequested()
 
     radius: 3
     // Thicker border when overlapping so the colored ring is unmistakable.
@@ -373,42 +375,72 @@ Rectangle {
         }
     }
 
-    // Duplicate button (top-right corner). Declared *after* the main
-    // MouseArea so its 16×16 area intercepts clicks (pressing the icon
-    // doesn't accidentally start a resize-top gesture). Visibility is
-    // bound to the main MouseArea's containsMouse so the button shows
-    // any time the cursor is over the block — HoverHandler was unreliable
-    // in this layout because the MouseArea fills the same area.
-    Rectangle {
-        id: dupBtn
+    // Action buttons (top-right corner): Send to Jira (for Clockify) + Duplicate.
+    // Declared *after* the main MouseArea so their areas intercept clicks.
+    Row {
+        id: actionBtns
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: 1
         anchors.rightMargin: 1
-        width: 16
-        height: 16
-        radius: 3
-        visible: ma.containsMouse || dupBtnMA.containsMouse
-        color: dupBtnMA.containsMouse ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(0, 0, 0, 0.30)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.45)
+        spacing: 2
+        visible: ma.containsMouse || sendBtnMA.containsMouse || dupBtnMA.containsMouse
 
-        Kirigami.Icon {
-            anchors.fill: parent
-            anchors.margins: 1
-            source: "edit-copy"
-            color: Kirigami.Theme.textColor
-        }
-        MouseArea {
-            id: dupBtnMA
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: block.duplicateRequested()
+        Rectangle {
+            id: sendBtn
+            visible: block.kind === "clockify"
+            width: 16
+            height: 16
+            radius: 3
+            color: sendBtnMA.containsMouse ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(0, 0, 0, 0.35)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.5)
+
+            Kirigami.Icon {
+                anchors.fill: parent
+                anchors.margins: 1
+                source: "arrow-right"
+                color: Kirigami.Theme.textColor
+            }
+            MouseArea {
+                id: sendBtnMA
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: block.sendToJiraRequested()
+            }
+
+            PlasmaComponents3.ToolTip.text: i18n("Imputar en Jira…")
+            PlasmaComponents3.ToolTip.visible: sendBtnMA.containsMouse
+            PlasmaComponents3.ToolTip.delay: 300
         }
 
-        PlasmaComponents3.ToolTip.text: i18n("Duplicar este worklog")
-        PlasmaComponents3.ToolTip.visible: dupBtnMA.containsMouse
-        PlasmaComponents3.ToolTip.delay: 500
+        Rectangle {
+            id: dupBtn
+            width: 16
+            height: 16
+            radius: 3
+            color: dupBtnMA.containsMouse ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(0, 0, 0, 0.30)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.45)
+
+            Kirigami.Icon {
+                anchors.fill: parent
+                anchors.margins: 1
+                source: "edit-copy"
+                color: Kirigami.Theme.textColor
+            }
+            MouseArea {
+                id: dupBtnMA
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: block.duplicateRequested()
+            }
+
+            PlasmaComponents3.ToolTip.text: i18n("Duplicar este worklog")
+            PlasmaComponents3.ToolTip.visible: dupBtnMA.containsMouse
+            PlasmaComponents3.ToolTip.delay: 500
+        }
     }
 }

@@ -522,11 +522,12 @@ Item {
             googleStore: full.googleStore
             weekStart: full.currentWeekStart
             source: full.source
-            onCreateJiraRequested:     jiraEditDialog.openCreate(dayMs, startMs, endMs)
-            onCreateClockifyRequested: clockifyEditDialog.openCreate(startMs, endMs)
-            onEditJiraRequested:       jiraEditDialog.openEdit(entry, 0)
-            onEditJira2Requested:      jiraEditDialog.openEdit(entry, 1)
-            onEditClockifyRequested:   clockifyEditDialog.openEdit(entry)
+            onCreateJiraRequested:         jiraEditDialog.openCreate(dayMs, startMs, endMs)
+            onCreateClockifyRequested:     clockifyEditDialog.openCreate(startMs, endMs)
+            onEditJiraRequested:           jiraEditDialog.openEdit(entry, 0)
+            onEditJira2Requested:          jiraEditDialog.openEdit(entry, 1)
+            onEditClockifyRequested:       clockifyEditDialog.openEdit(entry)
+            onSendClockifyToJiraRequested: jiraEditDialog.openFromClockify(entry)
             // One handler covers cross-day move, top resize and bottom
             // resize — all three end up as a Jira/Clockify update with
             // a new (start, duration) pair.
@@ -972,6 +973,9 @@ Item {
         id: clockifyEditDialog
         store: full.clockifyStore
         anchors.fill: parent
+        onSendToJiraRequested: function(entry) {
+            jiraEditDialog.openFromClockify(entry);
+        }
     }
     SubtaskDetailDialog {
         id: subtaskDetailDialog

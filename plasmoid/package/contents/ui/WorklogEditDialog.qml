@@ -33,6 +33,8 @@ Item {
 
     property bool isEdit: false
     property var editingEntry: null
+    property string detectedBannerText: ""
+    property string filterScope: "my-open"   // "my-open", "my-all", "all-open", "all-recent"
 
     property real startMs: 0
     property real endMs: 0
@@ -61,6 +63,8 @@ Item {
     function openCreate(dayMs, sMs, eMs) {
         isEdit = false;
         editingEntry = null;
+        detectedBannerText = "";
+        filterScope = (plasmoid && plasmoid.configuration && plasmoid.configuration.worklogPickerPreset) || "my-open";
         activeTab = 0;
         startMs = sMs;
         endMs = eMs;
@@ -82,6 +86,7 @@ Item {
     function openEdit(entry, instanceIndex) {
         isEdit = true;
         editingEntry = entry;
+        detectedBannerText = "";
         activeTab = (instanceIndex === 1) ? 1 : 0;
         startMs = entry.started;
         endMs = entry.started + entry.durationSec * 1000;
@@ -95,15 +100,111 @@ Item {
         dlg.forceActiveFocus();
     }
 
+    function openFromClockify(clockifyEntry) {
+        if (!clockifyEntry) return;
+        isEdit = false;
+        editingEntry = null;
+        startMs = clockifyEntry.started;
+        endMs = clockifyEntry.started + (clockifyEntry.durationSec || 1800) * 1000;
+
+        var desc = (clockifyEntry.description || "").trim();
+        var proj = (clockifyEntry.projectName || "").trim();
+        var fullRaw = desc + " " + proj;
+
+        // Detect Jira issue key: e.g. PS-201, COMARB-45, TOY-12, CP-1234, ABC-999
+        var m = fullRaw.match(/\b([A-Za-z][A-Za-z0-9_]+-\d+)\b/);
+        var detectedKey = m ? m[1].toUpperCase() : "";
+
+        // Default to tab 0 (or check Clockify project mapping first)
+        var targetTab = 0;
+        var j2ProjId = (plasmoid && plasmoid.configuration && plasmoid.configuration.jira2ClockifyProjectId) || "";
+        var entryProjId = clockifyEntry.projectId || "";
+        if (store2Enabled && store2 && entryProjId.length > 0 && j2ProjId.length > 0 && entryProjId === j2ProjId) {
+            targetTab = 1;
+        }
+
+        activeTab = targetTab;
+        selectedIssueKey = detectedKey;
+        selectedIssueSummary = "";
+        searchField.text = "";
+        statusText = "";
+        commentArea.text = desc;
+
+        function updateBanner(tabIdx, ticketKey, ticketSummary) {
+            var jName = (tabIdx === 1 && plasmoid && plasmoid.configuration && plasmoid.configuration.jira2Name)
+                        ? plasmoid.configuration.jira2Name
+                        : ((plasmoid && plasmoid.configuration && plasmoid.configuration.jira1Name) || i18n("Jira"));
+            if (ticketKey && ticketKey.length > 0) {
+                var sStr = ticketSummary ? (" (" + ticketSummary + ")") : "";
+                dlg.detectedBannerText = i18n("💡 Se detectó el ticket %1%2 para %3. Verificá los datos antes de imputar:", ticketKey, sStr, jName);
+            } else {
+                dlg.detectedBannerText = i18n("ℹ️ Seleccioná el ticket en Jira para imputar este registro de Clockify:");
+            }
+        }
+
+        updateBanner(targetTab, detectedKey, "");
+
+        visible = true;
+        jiraTabs.currentIndex = targetTab;
+        dlg.forceActiveFocus();
+        _refreshPicker();
+
+        if (store2Enabled && store2) store2.fetchAssignableIssues(function(ok) {});
+
+        // Asynchronous dynamic validation across Jira instances (fully agnostic of project/instance names)
+        if (detectedKey.length > 0 && store2Enabled && store2) {
+            // Check Jira 1 and Jira 2 via direct API validation
+            if (store && store.validateIssueKey) {
+                store.validateIssueKey(detectedKey, function(ok1, data1) {
+                    if (ok1 && data1) {
+                        // Ticket belongs to Jira 1
+                        dlg.activeTab = 0;
+                        jiraTabs.currentIndex = 0;
+                        dlg.selectedIssueKey = data1.key;
+                        dlg.selectedIssueSummary = data1.summary || "";
+                        updateBanner(0, data1.key, data1.summary);
+                    } else if (store2 && store2.validateIssueKey) {
+                        // Not in Jira 1, test Jira 2
+                        store2.validateIssueKey(detectedKey, function(ok2, data2) {
+                            if (ok2 && data2) {
+                                dlg.activeTab = 1;
+                                jiraTabs.currentIndex = 1;
+                                dlg.selectedIssueKey = data2.key;
+                                dlg.selectedIssueSummary = data2.summary || "";
+                                updateBanner(1, data2.key, data2.summary);
+                                dlg._refreshPicker();
+                            }
+                        });
+                    }
+                });
+            }
+        } else if (detectedKey.length > 0 && store && store.validateIssueKey) {
+            store.validateIssueKey(detectedKey, function(ok1, data1) {
+                if (ok1 && data1) {
+                    dlg.selectedIssueKey = data1.key;
+                    dlg.selectedIssueSummary = data1.summary || "";
+                    updateBanner(0, data1.key, data1.summary);
+                }
+            });
+        }
+    }
+
     function _refreshPicker() {
         var s = dlg._activeStore;
         if (!s) return;
         dlg.loading = true;
-        s.fetchAssignableIssues(function(ok) {
+        s.fetchAssignableIssues(dlg.filterScope, function(ok) {
             dlg.loading = false;
             if (!ok) {
                 statusText = i18n("No se pudo cargar la lista de issues.");
                 statusColor = Kirigami.Theme.negativeTextColor;
+            } else if (dlg.selectedIssueKey.length > 0 && !dlg.selectedIssueSummary && s.assignableIssues) {
+                for (var i = 0; i < s.assignableIssues.length; i++) {
+                    if (s.assignableIssues[i].key === dlg.selectedIssueKey) {
+                        dlg.selectedIssueSummary = s.assignableIssues[i].summary || "";
+                        break;
+                    }
+                }
             }
         });
     }
@@ -142,6 +243,21 @@ Item {
             arr.sort(function(a, b) { return ("" + a.status).localeCompare("" + b.status); });
         } else {
             arr.sort(function(a, b) { return ("" + a.key).localeCompare("" + b.key); });
+        }
+        if (dlg.selectedIssueKey && dlg.selectedIssueKey.length > 0) {
+            var found = false;
+            for (var f = 0; f < arr.length; f++) {
+                if (arr[f].key === dlg.selectedIssueKey) { found = true; break; }
+            }
+            if (!found) {
+                arr.unshift({
+                    key: dlg.selectedIssueKey,
+                    summary: dlg.selectedIssueSummary || i18n("(Ticket detectado / cerrado)"),
+                    issuetype: "",
+                    status: i18n("Cerrado / Otro"),
+                    remainingSec: 0
+                });
+            }
         }
         return arr;
     }
@@ -222,13 +338,49 @@ Item {
                 Layout.fillWidth: true
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
-                    text: dlg.isEdit ? i18n("Editar worklog") : i18n("Nuevo worklog")
+                    text: dlg.isEdit
+                          ? i18n("Editar worklog")
+                          : (dlg.detectedBannerText.length > 0 ? i18n("Imputar en Jira desde Clockify") : i18n("Nuevo worklog"))
                     font.bold: true
                 }
                 PlasmaComponents3.ToolButton {
                     icon.name: "window-close"
                     enabled: !dlg.loading
                     onClicked: dlg.visible = false
+                }
+            }
+
+            // Smart detection banner (when opened from Clockify)
+            Rectangle {
+                Layout.fillWidth: true
+                visible: dlg.detectedBannerText.length > 0
+                radius: 4
+                color: Qt.rgba(Kirigami.Theme.highlightColor.r,
+                               Kirigami.Theme.highlightColor.g,
+                               Kirigami.Theme.highlightColor.b, 0.18)
+                border.width: 1
+                border.color: Kirigami.Theme.highlightColor
+                implicitHeight: bannerLayout.implicitHeight + 10
+
+                RowLayout {
+                    id: bannerLayout
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 8
+
+                    Kirigami.Icon {
+                        source: "dialog-information"
+                        Layout.preferredWidth: 18
+                        Layout.preferredHeight: 18
+                        color: Kirigami.Theme.highlightColor
+                    }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: dlg.detectedBannerText
+                        wrapMode: Text.WordWrap
+                        font.bold: true
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    }
                 }
             }
 
@@ -380,12 +532,51 @@ Item {
                 PlasmaComponents3.TextField {
                     id: searchField
                     Layout.fillWidth: true
-                    placeholderText: i18n("Filtrar issues por texto…")
+                    placeholderText: i18n("Filtrar o escribir ticket (ej. PS-215)…")
+                    onAccepted: {
+                        var q = searchField.text.trim().toUpperCase();
+                        var m = q.match(/\b([A-Za-z][A-Za-z0-9_]+-\d+)\b/);
+                        if (m && dlg._activeStore && dlg._activeStore.validateIssueKey) {
+                            var key = m[1];
+                            dlg._activeStore.validateIssueKey(key, function(ok, data) {
+                                if (ok && data) {
+                                    dlg.selectedIssueKey = data.key;
+                                    dlg.selectedIssueSummary = data.summary || "";
+                                }
+                            });
+                        }
+                    }
+                }
+                // Scope filter: My Open / My All / All Open / All Recent / Custom
+                QQC2.ComboBox {
+                    id: scopeCombo
+                    Layout.preferredWidth: 145
+                    textRole: "label"
+                    model: [
+                        { key: "my-open",    label: i18n("Mis abiertas") },
+                        { key: "my-all",     label: i18n("Mis tareas (todas)") },
+                        { key: "all-open",   label: i18n("Todas abiertas (equipo)") },
+                        { key: "all-recent", label: i18n("Recientes de todos") },
+                        { key: "custom",     label: i18n("JQL Configurado") }
+                    ]
+                    currentIndex: {
+                        for (var i = 0; i < model.length; i++) {
+                            if (model[i].key === dlg.filterScope) return i;
+                        }
+                        return 0;
+                    }
+                    onActivated: function(idx) {
+                        dlg.filterScope = scopeCombo.model[idx].key;
+                        dlg._refreshPicker();
+                    }
+                    PlasmaComponents3.ToolTip.text: i18n("Filtro de asignación y estado (abiertas, cerradas o de otros compañeros)")
+                    PlasmaComponents3.ToolTip.visible: hovered
+                    PlasmaComponents3.ToolTip.delay: 400
                 }
                 // Sort order: hours desc / code / status.
                 QQC2.ComboBox {
                     id: sortCombo
-                    Layout.preferredWidth: 150
+                    Layout.preferredWidth: 135
                     textRole: "label"
                     model: [
                         { key: "remaining", label: i18n("Horas (desc)") },
@@ -606,14 +797,18 @@ Item {
                     onClicked: dlg.visible = false
                 }
                 PlasmaComponents3.Button {
-                    text: dlg.isEdit ? i18n("Guardar") : i18n("Crear")
+                    text: dlg.isEdit
+                          ? i18n("Guardar")
+                          : (dlg.detectedBannerText.length > 0 ? i18n("Imputar en Jira") : i18n("Crear"))
                     enabled: !dlg.loading &&
                              (dlg.isEdit || dlg.selectedIssueKey.length > 0) &&
                              dlg.endMs > dlg.startMs
-                    icon.name: "document-save"
+                    icon.name: dlg.detectedBannerText.length > 0 ? "arrow-right" : "document-save"
                     onClicked: {
                         dlg.loading = true;
-                        dlg.statusText = dlg.isEdit ? i18n("Guardando…") : i18n("Creando…");
+                        dlg.statusText = dlg.isEdit
+                                         ? i18n("Guardando…")
+                                         : (dlg.detectedBannerText.length > 0 ? i18n("Imputando en Jira…") : i18n("Creando…"));
                         dlg.statusColor = Kirigami.Theme.textColor;
                         var dur = dlg._durationSec();
                         if (dlg.isEdit) {

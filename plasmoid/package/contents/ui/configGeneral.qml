@@ -18,6 +18,7 @@ Kirigami.FormLayout {
     property alias  cfg_worklogModalWidth:        modalW.value
     property alias  cfg_worklogModalHeight:       modalH.value
     property alias  cfg_worklogDailyTargetHours:  targetSpin.value
+    property string cfg_worklogPickerPreset:      "my-open"
     property alias  cfg_worklogIssueJql:          jqlField.text
     property alias  cfg_worklogIssueMax:          maxSpin.value
     property alias  cfg_worklogShowIssueSummary:  showSummaryCheck.checked
@@ -117,11 +118,39 @@ Kirigami.FormLayout {
         stepSize: 1
     }
 
+    ComboBox {
+        id: presetCombo
+        Kirigami.FormData.label: i18n("Filtro de tareas en modal:")
+        Layout.fillWidth: true
+        textRole: "label"
+        model: [
+            { key: "my-open",    label: i18n("Mis tareas abiertas (por defecto)"), jql: "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC" },
+            { key: "my-all",     label: i18n("Mis tareas (abiertas + cerradas / históricas)"), jql: "assignee = currentUser() ORDER BY updated DESC" },
+            { key: "all-open",   label: i18n("Todas las tareas abiertas (cualquier asignado)"), jql: "statusCategory != Done ORDER BY updated DESC" },
+            { key: "all-recent", label: i18n("Todas las tareas recientes (abiertas o cerradas de cualquiera)"), jql: "updated >= -30d ORDER BY updated DESC" },
+            { key: "custom",     label: i18n("JQL Personalizado (escribir abajo)"), jql: "" }
+        ]
+        currentIndex: {
+            for (var i = 0; i < model.length; i++) {
+                if (model[i].key === page.cfg_worklogPickerPreset) return i;
+            }
+            return 0;
+        }
+        onActivated: {
+            var sel = model[currentIndex];
+            page.cfg_worklogPickerPreset = sel.key;
+            if (sel.jql && sel.jql.length > 0) {
+                jqlField.text = sel.jql;
+            }
+        }
+    }
+
     TextField {
         id: jqlField
         Kirigami.FormData.label: i18n("JQL del picker:")
         Layout.fillWidth: true
         placeholderText: "assignee = currentUser() AND statusCategory != Done"
+        enabled: page.cfg_worklogPickerPreset === "custom" || page.cfg_worklogPickerPreset === ""
     }
 
     SpinBox {

@@ -30,6 +30,7 @@ Item {
 
     signal saved()
     signal deleted()
+    signal sendToJiraRequested(var entry)
 
     visible: false
     z: 1000
@@ -387,6 +388,17 @@ Item {
                     Layout.preferredHeight: 18
                 }
                 Item { Layout.fillWidth: true }
+                PlasmaComponents3.Button {
+                    visible: dlg.isEdit
+                    enabled: !dlg.loading
+                    icon.name: "arrow-right"
+                    text: i18n("Imputar en Jira…")
+                    onClicked: {
+                        var e = dlg.editingEntry;
+                        dlg.visible = false;
+                        dlg.sendToJiraRequested(e);
+                    }
+                }
                 PlasmaComponents3.Button {
                     visible: dlg.isEdit
                     enabled: !dlg.loading
