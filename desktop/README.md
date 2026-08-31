@@ -50,21 +50,43 @@ El proyecto cuenta con un workflow automatizado en **GitHub Actions** (`.github/
 
 ### Pasos para publicar una nueva versión:
 
-1. **Guardar y pushear cambios a la rama:**
+1. **Sincronizar versión (1 a 1):**
+   Actualizar `"version": "X.Y.Z"` en `desktop/package.json` y `desktop/src-tauri/tauri.conf.json` para que coincida exactamente con el tag a crear.
+
+2. **Guardar y pushear cambios a la rama:**
    ```bash
    git add .
    git commit -m "feat: mejoras aplicadas"
    git push origin feature/tauri-desktop
    ```
 
-2. **Crear y pushear el Tag de versión:**
+3. **Crear y pushear el Tag de versión (ejemplo `v1.1.0`):**
    ```bash
-   git tag v1.0.2
-   git push origin v1.0.2
+   git tag v1.1.0
+   git push origin v1.1.0
    ```
 
-3. **Descargar y probar:**
+4. **Descargar y probar:**
    En ~5 minutos el release estará publicado con todos los paquetes (`.exe`, `.msi`, `.AppImage`, `.deb`, `.rpm`, `.dmg`).
+
+---
+
+## 🔍 Guía de Diagnóstico y Resolución de Problemas (Troubleshooting)
+
+### macOS: La aplicación no abre o se cierra al iniciar
+1. **Quitar la cuarentena de Apple (Gatekeeper):**
+   ```bash
+   xattr -cr "/Applications/Worklog Calendar.app"
+   ```
+2. **Obtener logs en Terminal:**
+   ```bash
+   RUST_BACKTRACE=1 "/Applications/Worklog Calendar.app/Contents/MacOS/worklog-calendar"
+   ```
+
+### Windows / Linux: Error al conectar con Jira
+- Asegúrate de incluir `https://` en la URL del sitio.
+- Copia el token completo de Atlassian sin espacios antes ni después.
+- Utiliza el botón **"Probar Conexión"** en Ajustes para ver el código de error HTTP devuelto por Atlassian.
 
 ---
 

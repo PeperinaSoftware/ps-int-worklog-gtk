@@ -56,25 +56,49 @@ El proyecto cuenta con un flujo automatizado en **GitHub Actions** (`.github/wor
 
 ### ¿Cómo publicar una nueva versión?
 
-1. **Haz tus cambios y súbelos a tu rama de trabajo:**
+1. **Sincronizar el número de versión (Importante):**
+   Asegúrate de que la versión en `desktop/package.json` y `desktop/src-tauri/tauri.conf.json` coincida con la que vas a publicar (ejemplo: `"version": "1.1.0"`).
+
+2. **Haz tus cambios y súbelos a tu rama de trabajo:**
    ```bash
    git add .
    git commit -m "feat: descripción de los cambios"
    git push origin feature/tauri-desktop
    ```
 
-2. **Crea y sube un Tag de versión (ejemplo `v1.0.2`):**
+3. **Crea y sube el Tag con el mismo número de versión (ejemplo `v1.1.0`):**
    ```bash
-   git tag v1.0.2
-   git push origin v1.0.2
+   git tag v1.1.0
+   git push origin v1.1.0
    ```
 
-3. **¡Listo!** GitHub Actions detectará el tag automáticamente y en ~5 minutos generará y adjuntará todos los instaladores en [Releases de GitHub](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases):
+4. **¡Listo!** GitHub Actions detectará el tag automáticamente y en ~5 minutos generará y adjuntará todos los instaladores en [Releases de GitHub](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases):
    - **Windows:** `.exe` (instalador directo) y `.msi`
    - **Linux:** `.AppImage` (universal sin dependencias), `.deb` (Ubuntu/Debian) y `.rpm` (Fedora/RedHat)
    - **macOS:** `.dmg` (Universal para Intel y Apple Silicon M1/M2/M3)
 
 > **Nota:** Los `git push` normales a la rama **no** compilan ni crean releases, evitando consumir minutos innecesarios. Solo se dispara el proceso al pushear un tag (`v*`) o mediante el botón manual **"Run workflow"** en la pestaña *Actions* de GitHub.
+
+---
+
+## 🔍 Guía de Diagnóstico y Resolución de Problemas (Troubleshooting)
+
+### macOS: La aplicación no abre o se cierra al iniciar
+1. **Quitar la marca de cuarentena de Apple (Gatekeeper):**
+   Al ser un binario distribuido fuera de la Mac App Store, macOS bloquea la ejecución por defecto. Abre la **Terminal** y ejecuta:
+   ```bash
+   xattr -cr "/Applications/Worklog Calendar.app"
+   ```
+2. **Obtener logs detallados de error en Terminal:**
+   Si la app sigue sin abrir, ejecútala directamente desde la terminal para ver los mensajes de Rust / WebKit:
+   ```bash
+   RUST_BACKTRACE=1 "/Applications/Worklog Calendar.app/Contents/MacOS/worklog-calendar"
+   ```
+
+### Windows / Linux: "Error al conectar con Jira"
+1. **Prefijo de URL:** Verifica que la URL contenga `https://` (ej. `https://comarb.atlassian.net/` o `https://peperina-software.atlassian.net/`).
+2. **API Token:** Copia el token completo de Atlassian sin espacios accidentales al inicio o al final.
+3. **Botón Probar Conexión:** En los ajustes de la aplicación, el botón *Probar Conexión* te indicará el código de respuesta exacto de Atlassian (`HTTP 401` = token inválido o expirado, `HTTP 404` = URL incorrecta).
 
 ---
 
