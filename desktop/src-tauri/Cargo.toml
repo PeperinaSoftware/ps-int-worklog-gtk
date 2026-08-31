@@ -1,0 +1,23 @@
+[package]
+name = "worklog-calendar"
+version = "1.0.0"
+description = "Jira and Clockify Worklog Calendar Desktop"
+authors = ["Alejandro Villalba", "Lucas Paninka"]
+edition = "2021"
+
+[lib]
+name = "worklog_calendar_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.0.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0.0", features = [] }
+tauri-plugin-http = "2.0.0"
+tauri-plugin-fs = "2.0.0"
+tauri-plugin-process = "2.0.0"
+tauri-plugin-dialog = "2.0.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+dirs = "5.0"

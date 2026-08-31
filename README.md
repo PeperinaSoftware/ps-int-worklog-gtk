@@ -2,12 +2,13 @@
 
 Suite multiplataforma de calendario semanal (Domingo a Sábado) para registrar, visualizar y sincronizar **worklogs de Jira** y **time entries de Clockify**, con soporte de **múltiples instancias de Jira**, **Google Calendar** en segundo plano, **anillos de progreso de Sprint y Horas**, **heatmap mensual** y **tabla de subtareas**.
 
-Este repositorio ofrece dos implementaciones nativas según tu entorno de escritorio:
+Este repositorio ofrece tres implementaciones según tu preferencia y entorno de escritorio:
 
 | Edición | Tecnologías | Entornos recomendados | Ubicación |
 |---|---|---|---|
-| **GTK 4 / libadwaita** | Vala, GTK 4, libadwaita, libsoup-3.0 | Ubuntu / GNOME, XFCE, Linux Mint | Raíz (`src/`, `meson.build`) |
+| **Desktop App (Multiplataforma)** *(Nuevo)* | Tauri 2, Rust, React, TypeScript, Tailwind | Linux (CachyOS, Arch, Ubuntu, Fedora), Windows, macOS | Subcarpeta `desktop/` |
 | **KDE Plasma 6 Plasmoid** *(Actualizado)* | QML, Qt 6, Kirigami, PlasmaComponents 3 | KDE Plasma 6.x (Arch, CachyOS, Fedora KDE 40+, Neon, Kubuntu 24.10+) | Subcarpeta `plasmoid/` |
+| **GTK 4 / libadwaita** | Vala, GTK 4, libadwaita, libsoup-3.0 | Ubuntu / GNOME, XFCE, Linux Mint | Raíz (`src/`, `meson.build`) |
 
 > **Nota sobre versiones de KDE:** El plasmoide original fue creado para el entorno anterior (KDE Plasma 5 / Qt 5). Esta versión ubicada en `plasmoid/` fue **completamente modernizada y portada a KDE Plasma 6 (Qt 6 / Kirigami / PlasmoidItem)**, eliminando las APIs obsoletas de Plasma 5 e incorporando soporte nativo para Wayland y las nuevas funcionalidades Multi-Jira.
 
@@ -41,7 +42,29 @@ Este repositorio ofrece dos implementaciones nativas según tu entorno de escrit
 
 ---
 
-## 1. Instalación en KDE Plasma 6 (Plasmoide)
+## 1. Aplicación de Escritorio Multiplataforma (Tauri / React)
+
+Ubicada en `desktop/`. Es la versión más recomendada para usuarios de cualquier sistema operativo (Linux, Windows o macOS) que buscan una experiencia de **"2 clics y usar"** sin depender de plasmoides o librerías específicas de escritorio.
+
+- **En Linux (ejecución directa)**:
+  ```bash
+  worklog-calendar
+  ```
+- **Compilar o probar en desarrollo**:
+  ```bash
+  cd desktop
+  npm install
+  npm run tauri dev
+  ```
+- **Generar instaladores release (Linux / Windows / macOS)**:
+  ```bash
+  cd desktop
+  npm run tauri build
+  ```
+
+---
+
+## 2. Instalación en KDE Plasma 6 (Plasmoide)
 
 El plasmoide nativo de KDE Plasma 6 se encuentra en la subcarpeta `plasmoid/`. Es **QML puro** sobre Qt 6 y Kirigami, sin dependencias de compilación.
 

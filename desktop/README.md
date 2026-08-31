@@ -1,0 +1,86 @@
+# Worklog Calendar Desktop (Tauri + React)
+
+Aplicación de escritorio multiplataforma (Linux, Windows, macOS) para gestión y registro visual de horas entre **Jira** (Multi-instancia) y **Clockify**, con soporte de Google Calendar.
+
+---
+
+## Características Principales
+
+- **Multiplataforma y Cero Fricción (2 clics)**:
+  - Funciona de forma nativa en **Linux** (CachyOS, Arch, Ubuntu, Fedora, etc.), **Windows** y **macOS**.
+  - Sin dependencias pesadas ni servidores web locales requeridos.
+- **Multi-Jira (Jira 1 y Jira 2)**:
+  - Conexión a 2 instancias independientes simultáneas (ej. `COMARB` y `TOYOTA` / `Peperina`).
+  - Nombres, etiquetas y colores personalizables.
+  - Selección rápida de tickets recientes e histórico de casos cerrados en el modal de imputación.
+- **Integración con Clockify**:
+  - Sincronización de entradas de tiempo, proyectos con colores y tags.
+  - Color personalizado para bloques de Clockify.
+- **Imputación interactiva 1 a 1 (Clockify → Jira)**:
+  - Botón directo (`→`) en cada bloque de Clockify.
+  - Detección inteligente de tickets (`PS-215`, `CP-1234`, etc.) en la descripción y pre-selección del Jira correspondiente tras validación en tiempo real.
+- **Sincronización Jira → Clockify**:
+  - Replicación en 1 clic de worklogs de Jira hacia Clockify evitando duplicados.
+- **Control de Horas y Productividad**:
+  - **Daily Goal**: Alertas visuales diarias (verde si se cumplió el objetivo, ámbar/rojo si faltan horas).
+  - **Desglose semanal (Tooltip)**: Al posar el mouse sobre el total en el pie de página, muestra la tabla detallada de horas por ticket y proyecto.
+- **Panel Inferior**:
+  - Anillos animados de progreso de Sprint y Horas.
+  - Tabla de subtareas y tickets asignados.
+  - Heatmap mensual interactivo para navegar semanas.
+- **Auto-Sync configurable**: Intervalos de 30s, 60s, 2m, 5m, 15m o solo manual.
+- **Importación Automática**: En el primer inicio en Linux, detecta y precarga automáticamente tus credenciales y sitios existentes sin tener que volver a escribirlos.
+
+---
+
+## Cómo ejecutar en Linux (CachyOS / Arch / Ubuntu / Fedora)
+
+### Ejecución directa instalada:
+El binario ya está compilado y disponible en tu sistema:
+```bash
+worklog-calendar
+```
+O desde el menú de aplicaciones de tu escritorio buscando **"Worklog Calendar"**.
+
+---
+
+## Desarrollo y Compilación desde Código Fuente
+
+### Requisitos previos:
+- **Node.js** v18+ y **npm**
+- **Rust** y **Cargo** (1.75+)
+- Librería del sistema WebKit2GTK:
+  - Arch/CachyOS: `sudo pacman -S webkit2gtk-4.1`
+  - Ubuntu/Debian: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev`
+  - Fedora: `sudo dnf install webkit2gtk4.1-devel gtk3-devel libsoup3-devel`
+
+### Pasos:
+
+1. Instalar dependencias web:
+   ```bash
+   cd desktop
+   npm install
+   ```
+
+2. Ejecutar en modo desarrollo:
+   ```bash
+   npm run tauri dev
+   ```
+
+3. Compilar instaladores / binario release:
+   ```bash
+   npm run tauri build
+   ```
+   Los ejecutables y paquetes (`.deb`, `.rpm`, binario independiente) quedarán listos en `src-tauri/target/release/`.
+
+---
+
+## Compilación para Windows (.exe / .msi)
+
+En una máquina con Windows o mediante GitHub Actions:
+```cmd
+cd desktop
+npm install
+npm run tauri build
+```
+Generará el instalador `Worklog Calendar_1.0.0_x64_en-US.msi` o `.exe` para instalación en 2 clics.
