@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppConfig } from '../types';
 import { getMyself } from '../services/jira';
 import { getUser } from '../services/clockify';
-import { testGoogleCalendar } from '../services/googleCalendar';
-import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck } from 'lucide-react';
+import { testGoogleCalendar, listGoogleCalendars, GoogleCalendarItem } from '../services/googleCalendar';
+import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck, RefreshCw } from 'lucide-react';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -24,6 +24,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [form, setForm] = useState<AppConfig>({ ...config });
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [detectedCalendars, setDetectedCalendars] = useState<GoogleCalendarItem[]>([]);
+  const [loadingCalList, setLoadingCalList] = useState<boolean>(false);
 
   const colorsPalette = [
     '#42a5f5', '#26a69a', '#ab47bc', '#ec407a', '#ef5350',
@@ -71,22 +73,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleTestGoogle = async () => {
     setTestResult(null);
+    setLoadingCalList(true);
     const res = await testGoogleCalendar(
       form.googleClientId,
       form.googleClientSecret,
       form.googleRefreshToken,
       form.googleCalendarIds
     );
+    setLoadingCalList(false);
     setTestResult({ msg: res.msg, ok: res.ok });
+    if (res.calendars && res.calendars.length > 0) {
+      setDetectedCalendars(res.calendars);
+    }
   };
+
+  // Split configured calendar IDs
+  const configuredCalIds = (form.googleCalendarIds || '')
+    .split(',')
+    .map((s) => s.trim());
+
+  while (configuredCalIds.length < 3) configuredCalIds.push('');
 
   const calColors = (form.googleCalendarColors || '#e74c3c,#3498db,#2ecc71')
     .split(',')
     .map((s) => s.trim() || '#e74c3c');
 
+  while (calColors.length < 3) calColors.push('#e74c3c');
+
+  const updateCalId = (index: number, id: string) => {
+    const arr = [...configuredCalIds];
+    arr[index] = id;
+    setForm({ ...form, googleCalendarIds: arr.join(',') });
+  };
+
   const updateCalColor = (index: number, color: string) => {
     const arr = [...calColors];
-    while (arr.length < 3) arr.push('#e74c3c');
     arr[index] = color;
     setForm({ ...form, googleCalendarColors: arr.join(',') });
   };
@@ -171,6 +192,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* GENERAL TAB */}
           {activeTab === 'general' && (
             <div className="space-y-3">
+              <div>
+                <label className="block text-[#a6adc8] font-medium mb-1">Tema visual de la aplicación:</label>
+                <div className="flex gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="theme"
+                      checked={form.theme === 'dark' || !form.theme}
+                      onChange={() => setForm({ ...form, theme: 'dark' })}
+                      className="text-[#89b4fa]"
+                    />
+                    <span>Oscuro (Dark)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="theme"
+                      checked={form.theme === 'light'}
+                      onChange={() => setForm({ ...form, theme: 'light' })}
+                      className="text-[#89b4fa]"
+                    />
+                    <span>Claro (Light)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="theme"
+                      checked={form.theme === 'system'}
+                      onChange={() => setForm({ ...form, theme: 'system' })}
+                      className="text-[#89b4fa]"
+                    />
+                    <span>Automático (Detectar por Sistema)</span>
+                  </label>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[#a6adc8] font-medium mb-1">Modo de vista:</label>
                 <div className="flex gap-4">
@@ -321,6 +378,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
+                <label className="block text-[#a6adc8] font-medium mb-1">Tipo de contenido para tabla inferior ({form.jira1Name || 'Jira 1'}):</label>
+                <select
+                  value={
+                    form.worklogSubtaskJql.includes('subTaskIssueTypes')
+                      ? 'sprint'
+                      : form.worklogSubtaskJql === 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC'
+                      ? 'tickets'
+                      : 'custom'
+                  }
+                  onChange={(e) => {
+                    if (e.target.value === 'sprint') {
+                      setForm({ ...form, worklogSubtaskJql: 'issuetype in subTaskIssueTypes() AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' });
+                    } else if (e.target.value === 'tickets') {
+                      setForm({ ...form, worklogSubtaskJql: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' });
+                    }
+                  }}
+                  className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
+                >
+                  <option value="sprint">Proyecto con Sprints (Subtareas del Sprint activo)</option>
+                  <option value="tickets">Service Desk / Tickets y Tareas generales</option>
+                  <option value="custom">JQL Personalizado (manual)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[#a6adc8] font-medium mb-1">JQL de consulta ({form.jira1Name || 'Jira 1'}):</label>
+                <input
+                  type="text"
+                  value={form.worklogSubtaskJql}
+                  onChange={(e) => setForm({ ...form, worklogSubtaskJql: e.target.value })}
+                  placeholder="issuetype in subTaskIssueTypes() AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
+                  className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4] font-mono text-[11px]"
+                />
+              </div>
+
+              <div>
                 <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado ({form.jira1Name || 'Jira 1'} →):</label>
                 <input
                   type="text"
@@ -423,6 +516,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ))}
                       </div>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[#a6adc8] font-medium mb-1">Tipo de contenido para tabla inferior ({form.jira2Name || 'Jira 2'}):</label>
+                    <select
+                      value={
+                        form.jira2SubtaskJql.includes('subTaskIssueTypes')
+                          ? 'sprint'
+                          : form.jira2SubtaskJql === 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC'
+                          ? 'tickets'
+                          : 'custom'
+                      }
+                      onChange={(e) => {
+                        if (e.target.value === 'sprint') {
+                          setForm({ ...form, jira2SubtaskJql: 'issuetype in subTaskIssueTypes() AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' });
+                        } else if (e.target.value === 'tickets') {
+                          setForm({ ...form, jira2SubtaskJql: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' });
+                        }
+                      }}
+                      className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
+                    >
+                      <option value="tickets">Service Desk / Tickets y Tareas generales</option>
+                      <option value="sprint">Proyecto con Sprints (Subtareas del Sprint activo)</option>
+                      <option value="custom">JQL Personalizado (manual)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[#a6adc8] font-medium mb-1">JQL de consulta ({form.jira2Name || 'Jira 2'}):</label>
+                    <input
+                      type="text"
+                      value={form.jira2SubtaskJql}
+                      onChange={(e) => setForm({ ...form, jira2SubtaskJql: e.target.value })}
+                      placeholder="assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
+                      className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4] font-mono text-[11px]"
+                    />
                   </div>
 
                   <div>
@@ -544,42 +673,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">ID de Calendarios (hasta 3, separados por coma):</label>
-                    <input
-                      type="text"
-                      value={form.googleCalendarIds}
-                      onChange={(e) => setForm({ ...form, googleCalendarIds: e.target.value })}
-                      placeholder="ej. tu.usuario@peperina.io, personal@gmail.com"
-                      className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
-                    />
-                  </div>
-
-                  {/* Calendar Colors */}
-                  <div className="space-y-2 pt-1">
-                    <label className="block text-[#a6adc8] font-medium">Colores de Calendarios:</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[0, 1, 2].map((idx) => (
-                        <div key={idx} className="flex items-center gap-2 bg-[#11111b] p-2 rounded border border-[#313244]">
-                          <input
-                            type="color"
-                            value={calColors[idx] || '#e74c3c'}
-                            onChange={(e) => updateCalColor(idx, e.target.value)}
-                            className="w-6 h-6 rounded border border-[#313244] cursor-pointer bg-transparent"
-                          />
-                          <span className="text-[11px] text-[#cdd6f4] font-medium">Cal {idx + 1}</span>
-                        </div>
-                      ))}
+                  {/* Calendars selector (Cal 1, Cal 2, Cal 3) with Dropdown & Custom Color */}
+                  <div className="space-y-2 pt-2 border-t border-[#313244]">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[#a6adc8] font-semibold">Calendarios a proyectar (hasta 3):</label>
+                      <button
+                        type="button"
+                        onClick={handleTestGoogle}
+                        disabled={loadingCalList}
+                        className="text-[11px] text-[#89b4fa] hover:underline flex items-center gap-1"
+                      >
+                        <RefreshCw size={11} className={loadingCalList ? 'animate-spin' : ''} />
+                        {detectedCalendars.length > 0 ? 'Actualizar lista' : 'Detectar mis calendarios'}
+                      </button>
                     </div>
+
+                    {[0, 1, 2].map((idx) => (
+                      <div key={idx} className="flex items-center gap-2 bg-[#11111b] p-2 rounded-lg border border-[#313244]">
+                        {/* Color Picker */}
+                        <input
+                          type="color"
+                          value={calColors[idx] || '#e74c3c'}
+                          onChange={(e) => updateCalColor(idx, e.target.value)}
+                          className="w-7 h-7 rounded border border-[#313244] cursor-pointer bg-transparent shrink-0"
+                          title={`Color para Calendario ${idx + 1}`}
+                        />
+
+                        {/* Calendar Selector / Text input */}
+                        {detectedCalendars.length > 0 ? (
+                          <select
+                            value={configuredCalIds[idx] || ''}
+                            onChange={(e) => updateCalId(idx, e.target.value)}
+                            className="flex-1 bg-[#181825] border border-[#313244] rounded p-1.5 text-xs text-[#cdd6f4] focus:outline-none focus:border-[#f38ba8]"
+                          >
+                            <option value="">(Desactivado / Ninguno)</option>
+                            {detectedCalendars.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.summary} {c.primary ? '★ (Principal)' : ''} ({c.id})
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            value={configuredCalIds[idx] || ''}
+                            onChange={(e) => updateCalId(idx, e.target.value)}
+                            placeholder={`ID del Calendario ${idx + 1} (ej. tu.usuario@peperina.io)`}
+                            className="flex-1 bg-[#181825] border border-[#313244] rounded p-1.5 text-xs text-[#cdd6f4]"
+                          />
+                        )}
+                      </div>
+                    ))}
                   </div>
 
                   <div className="pt-2">
                     <button
                       type="button"
                       onClick={handleTestGoogle}
-                      className="px-3 py-1.5 bg-[#f38ba8]/20 hover:bg-[#f38ba8]/30 border border-[#f38ba8]/50 text-[#f38ba8] rounded font-semibold transition"
+                      disabled={loadingCalList}
+                      className="px-3 py-1.5 bg-[#f38ba8]/20 hover:bg-[#f38ba8]/30 border border-[#f38ba8]/50 text-[#f38ba8] rounded font-semibold transition flex items-center gap-1.5"
                     >
-                      Probar Conexión Google Calendar
+                      <RefreshCw size={13} className={loadingCalList ? 'animate-spin' : ''} />
+                      Probar y Detectar Calendarios
                     </button>
                   </div>
                 </>

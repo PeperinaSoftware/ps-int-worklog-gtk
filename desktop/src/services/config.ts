@@ -61,6 +61,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   worklogBottomView: 'rings',
   worklogBottomJiraInstance: 1,
   worklogShowIssueSummary: false,
+  theme: 'dark',
 };
 
 export async function loadAppConfig(): Promise<AppConfig> {

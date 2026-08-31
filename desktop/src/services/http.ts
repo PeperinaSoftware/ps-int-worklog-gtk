@@ -86,3 +86,18 @@ export async function request(
     };
   }
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!url) return;
+  try {
+    const core = await getTauriCore();
+    if (core) {
+      await core.invoke('open_external_url', { url });
+      return;
+    }
+  } catch (err) {
+    console.warn('Native open_external_url failed, falling back:', err);
+  }
+  window.open(url, '_blank');
+}
+

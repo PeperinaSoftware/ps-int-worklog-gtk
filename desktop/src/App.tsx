@@ -13,7 +13,8 @@ import {
   createWorklog,
   updateWorklog,
   deleteWorklog,
-  validateIssueKey
+  validateIssueKey,
+  cleanSite
 } from './services/jira';
 import {
   fetchWeekEntries,
@@ -25,6 +26,7 @@ import {
   syncFromJira
 } from './services/clockify';
 import { fetchGoogleCalendarEvents } from './services/googleCalendar';
+import { openExternalUrl } from './services/http';
 
 import { Header } from './components/Header';
 import { CalendarGrid } from './components/CalendarGrid';
@@ -84,6 +86,38 @@ export function App() {
       setIsReady(true);
     });
   }, []);
+
+  // Apply visual theme (dark, light, or system)
+  useEffect(() => {
+    const root = document.documentElement;
+    const body = document.body;
+
+    const applyTheme = (isDark: boolean) => {
+      if (isDark) {
+        root.classList.add('dark');
+        root.classList.remove('light');
+        body.style.backgroundColor = '#11111b';
+        body.style.color = '#cdd6f4';
+      } else {
+        root.classList.add('light');
+        root.classList.remove('dark');
+        body.style.backgroundColor = '#eff1f5';
+        body.style.color = '#4c4f69';
+      }
+    };
+
+    if (config.theme === 'light') {
+      applyTheme(false);
+    } else if (config.theme === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      applyTheme(mediaQuery.matches);
+      const listener = (e: MediaQueryListEvent) => applyTheme(e.matches);
+      mediaQuery.addEventListener('change', listener);
+      return () => mediaQuery.removeEventListener('change', listener);
+    } else {
+      applyTheme(true);
+    }
+  }, [config.theme]);
 
   const handleUpdateConfig = async (partial: Partial<AppConfig>) => {
     const next = { ...config, ...partial };
@@ -351,6 +385,7 @@ export function App() {
         data.billable
       );
     }
+    // Refresh both entries and projects list so new color/names map immediately
     await syncAll();
   };
 
@@ -510,10 +545,70 @@ export function App() {
         onSelectDate={(newDate) => setWeekStart(newDate)}
       />
 
-      {/* Footer Status Bar with Weekly Breakdown Tooltip */}
+      {/* Footer Status Bar with Quick Links & Weekly Breakdown Tooltip */}
       <footer className="relative flex items-center justify-between px-4 py-1.5 bg-[#181825] border-t border-[#313244] text-[11px] text-[#a6adc8]">
-        <div className="flex items-center gap-2 truncate">
-          <span>Estado: {syncStatus}</span>
+        <div className="flex items-center gap-3 truncate">
+          <span className="text-[#6c7086]">Worklog Calendar v1.0.0</span>
+          <span className="text-[#313244]">|</span>
+
+          {/* Quick External Links */}
+          <div className="flex items-center gap-2">
+            {config.jira1Site && (
+              <button
+                type="button"
+                onClick={() => openExternalUrl(cleanSite(config.jira1Site))}
+                className="hover:underline flex items-center gap-0.5 font-semibold"
+                style={{ color: config.jira1BlockColor || '#42a5f5' }}
+                title={`Abrir ${config.jira1Name || 'Jira 1'} (${cleanSite(config.jira1Site)})`}
+              >
+                <span>{config.jira1Name || 'Jira 1'} ↗</span>
+              </button>
+            )}
+
+            {config.jira2Enabled && config.jira2Site && (
+              <button
+                type="button"
+                onClick={() => openExternalUrl(cleanSite(config.jira2Site))}
+                className="hover:underline flex items-center gap-0.5 font-semibold"
+                style={{ color: config.jira2BlockColor || '#26a69a' }}
+                title={`Abrir ${config.jira2Name || 'Jira 2'} (${cleanSite(config.jira2Site)})`}
+              >
+                <span>{config.jira2Name || 'Jira 2'} ↗</span>
+              </button>
+            )}
+
+            {config.clockifyApiKey && (
+              <button
+                type="button"
+                onClick={() => openExternalUrl('https://app.clockify.me/tracker')}
+                className="hover:underline flex items-center gap-0.5 font-semibold"
+                style={{ color: config.clockifyBlockColor || '#66bb6a' }}
+                title="Abrir Clockify Tracker en el navegador"
+              >
+                <span>Clockify ↗</span>
+              </button>
+            )}
+
+            {config.googleCalEnabled && (
+              <button
+                type="button"
+                onClick={() => openExternalUrl('https://calendar.google.com')}
+                className="text-[#f38ba8] hover:underline flex items-center gap-0.5 font-semibold"
+                title="Abrir Google Calendar en el navegador"
+              >
+                <span>Google Cal ↗</span>
+              </button>
+            )}
+
+            <span className="text-[#313244]">|</span>
+            <button
+              onClick={() => openExternalUrl('https://github.com/PeperinaSoftware/ps-int-worklog-gtk')}
+              className="text-[#89b4fa] hover:underline flex items-center gap-1 cursor-pointer font-medium"
+              title="Ver repositorio en GitHub"
+            >
+              Peperina Software ↗
+            </button>
+          </div>
         </div>
 
         {/* Weekly Total Trigger */}

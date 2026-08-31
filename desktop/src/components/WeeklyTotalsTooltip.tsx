@@ -1,5 +1,8 @@
 import React from 'react';
 import { AppConfig, WorklogEntry, ClockifyEntry } from '../types';
+import { getJiraIssueUrl } from '../services/jira';
+import { openExternalUrl } from '../services/http';
+import { ExternalLink } from 'lucide-react';
 
 interface WeeklyTotalsTooltipProps {
   config: AppConfig;
@@ -63,7 +66,7 @@ export const WeeklyTotalsTooltip: React.FC<WeeklyTotalsTooltipProps> = ({
       {/* Jira 1 breakdown */}
       {j1Total > 0 && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#42a5f5]">
+          <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: config.jira1BlockColor || '#42a5f5' }}>
             <span>{config.jira1Name || 'Jira 1'}</span>
             <span className="font-mono">{formatHoursMinutes(j1Total)}</span>
           </div>
@@ -71,11 +74,23 @@ export const WeeklyTotalsTooltip: React.FC<WeeklyTotalsTooltipProps> = ({
             {Object.entries(j1Map)
               .sort((a, b) => b[1].sec - a[1].sec)
               .map(([key, item]) => (
-                <div key={key} className="flex items-center justify-between text-[10px] text-[#a6adc8]">
-                  <span className="truncate max-w-[180px]">
-                    <strong className="text-[#cdd6f4]">{key}</strong>: {item.summary}
-                  </span>
-                  <span className="font-mono">{formatHoursMinutes(item.sec)}</span>
+                <div key={key} className="flex items-center justify-between text-[10px] text-[#a6adc8] group/item">
+                  <div className="flex items-center gap-1 truncate max-w-[200px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = getJiraIssueUrl(config.jira1Site, key);
+                        if (url) openExternalUrl(url);
+                      }}
+                      className="font-bold text-[#cdd6f4] hover:text-[#89b4fa] hover:underline font-mono shrink-0 flex items-center gap-0.5"
+                      title={`Abrir ${key} en ${config.jira1Name || 'Jira 1'}`}
+                    >
+                      <span>{key}</span>
+                      <ExternalLink size={9} className="opacity-0 group-hover/item:opacity-100" />
+                    </button>
+                    <span className="truncate">: {item.summary}</span>
+                  </div>
+                  <span className="font-mono shrink-0">{formatHoursMinutes(item.sec)}</span>
                 </div>
               ))}
           </div>
@@ -85,7 +100,7 @@ export const WeeklyTotalsTooltip: React.FC<WeeklyTotalsTooltipProps> = ({
       {/* Jira 2 breakdown */}
       {config.jira2Enabled && j2Total > 0 && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#26a69a]">
+          <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: config.jira2BlockColor || '#26a69a' }}>
             <span>{config.jira2Name || 'Jira 2'}</span>
             <span className="font-mono">{formatHoursMinutes(j2Total)}</span>
           </div>
@@ -93,11 +108,23 @@ export const WeeklyTotalsTooltip: React.FC<WeeklyTotalsTooltipProps> = ({
             {Object.entries(j2Map)
               .sort((a, b) => b[1].sec - a[1].sec)
               .map(([key, item]) => (
-                <div key={key} className="flex items-center justify-between text-[10px] text-[#a6adc8]">
-                  <span className="truncate max-w-[180px]">
-                    <strong className="text-[#cdd6f4]">{key}</strong>: {item.summary}
-                  </span>
-                  <span className="font-mono">{formatHoursMinutes(item.sec)}</span>
+                <div key={key} className="flex items-center justify-between text-[10px] text-[#a6adc8] group/item">
+                  <div className="flex items-center gap-1 truncate max-w-[200px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = getJiraIssueUrl(config.jira2Site, key);
+                        if (url) openExternalUrl(url);
+                      }}
+                      className="font-bold text-[#cdd6f4] hover:text-[#89b4fa] hover:underline font-mono shrink-0 flex items-center gap-0.5"
+                      title={`Abrir ${key} en ${config.jira2Name || 'Jira 2'}`}
+                    >
+                      <span>{key}</span>
+                      <ExternalLink size={9} className="opacity-0 group-hover/item:opacity-100" />
+                    </button>
+                    <span className="truncate">: {item.summary}</span>
+                  </div>
+                  <span className="font-mono shrink-0">{formatHoursMinutes(item.sec)}</span>
                 </div>
               ))}
           </div>
@@ -107,8 +134,16 @@ export const WeeklyTotalsTooltip: React.FC<WeeklyTotalsTooltipProps> = ({
       {/* Clockify breakdown */}
       {cTotal > 0 && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#66bb6a]">
-            <span>Clockify</span>
+          <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: config.clockifyBlockColor || '#66bb6a' }}>
+            <button
+              type="button"
+              onClick={() => openExternalUrl('https://app.clockify.me/tracker')}
+              className="hover:underline flex items-center gap-1"
+              title="Abrir Clockify Tracker"
+            >
+              <span>Clockify</span>
+              <ExternalLink size={10} />
+            </button>
             <span className="font-mono">{formatHoursMinutes(cTotal)}</span>
           </div>
           <div className="space-y-0.5 pl-2">

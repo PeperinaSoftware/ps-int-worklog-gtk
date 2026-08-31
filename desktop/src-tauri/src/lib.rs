@@ -63,6 +63,7 @@ pub struct AppConfig {
     pub worklog_bottom_view: String,      // "rings", "subtasks", "heatmap"
     pub worklog_bottom_jira_instance: i32,// 1 or 2
     pub worklog_show_issue_summary: bool,
+    pub theme: String,                    // "dark", "light", "system"
 }
 
 impl Default for AppConfig {
@@ -110,6 +111,7 @@ impl Default for AppConfig {
             worklog_bottom_view: "rings".to_string(),
             worklog_bottom_jira_instance: 1,
             worklog_show_issue_summary: false,
+            theme: "dark".to_string(),
         }
     }
 }
@@ -247,6 +249,32 @@ async fn http_request(options: HttpRequestOptions) -> Result<HttpResponse, Strin
     })
 }
 
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -254,7 +282,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![load_config, save_config, http_request])
+        .invoke_handler(tauri::generate_handler![load_config, save_config, http_request, open_external_url])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

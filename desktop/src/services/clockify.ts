@@ -117,6 +117,58 @@ export async function fetchWeekEntries(
   return { ok: true, entries };
 }
 
+export async function syncFromJira(
+  apiKey: string,
+  workspaceId: string,
+  existingEntries: ClockifyEntry[],
+  jiraWorklogs: WorklogEntry[],
+  defaultProjectId: string,
+  billable: boolean = true
+): Promise<{ created: number; skipped: number; failed: number }> {
+  let created = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const wl of jiraWorklogs) {
+    const targetDesc = wl.issueSummary
+      ? `${wl.issueKey}: ${wl.issueSummary}`
+      : wl.issueKey;
+
+    const wStart = wl.started;
+
+    const exists = existingEntries.some((e) => {
+      const matchDesc = (e.description || '').toLowerCase() === targetDesc.toLowerCase() ||
+                        (e.description || '').toLowerCase().startsWith(wl.issueKey.toLowerCase());
+      const matchTime = Math.abs(e.started - wStart) < 90 * 1000;
+      return matchDesc && matchTime;
+    });
+
+    if (exists) {
+      skipped++;
+      continue;
+    }
+
+    const sDate = new Date(wStart);
+    const eDate = new Date(wStart + wl.durationSec * 1000);
+
+    const res = await createEntry(
+      apiKey,
+      workspaceId,
+      sDate,
+      eDate,
+      targetDesc,
+      defaultProjectId,
+      [],
+      billable
+    );
+
+    if (res.ok) created++;
+    else failed++;
+  }
+
+  return { created, skipped, failed };
+}
+
 export async function createEntry(
   apiKey: string,
   workspaceId: string,
@@ -193,55 +245,38 @@ export async function deleteEntry(
   return { ok: false, error: res.text };
 }
 
-export async function syncFromJira(
+export async function fetchClockifyMonthTotals(
   apiKey: string,
   workspaceId: string,
-  existingEntries: ClockifyEntry[],
-  jiraWorklogs: WorklogEntry[],
-  defaultProjectId: string,
-  billable: boolean = true
-): Promise<{ created: number; skipped: number; failed: number }> {
-  let created = 0;
-  let skipped = 0;
-  let failed = 0;
+  userId: string,
+  year: number,
+  monthIndex: number
+): Promise<{ ok: boolean; totals: Record<number, number> }> {
+  if (!apiKey || !workspaceId || !userId) return { ok: true, totals: {} };
 
-  for (const wl of jiraWorklogs) {
-    const targetDesc = wl.issueSummary
-      ? `${wl.issueKey}: ${wl.issueSummary}`
-      : wl.issueKey;
+  const startD = new Date(year, monthIndex, 1, 0, 0, 0, 0);
+  const endD = new Date(year, monthIndex + 1, 1, 0, 0, 0, 0);
+  const totals: Record<number, number> = {};
 
-    const wStart = wl.started;
+  const url = `${BASE_URL}/workspaces/${workspaceId}/user/${userId}/time-entries?start=${encodeURIComponent(
+    startD.toISOString()
+  )}&end=${encodeURIComponent(endD.toISOString())}&page-size=500`;
 
-    // Check if an entry already exists with same description and start within ±1 minute
-    const exists = existingEntries.some((e) => {
-      const matchDesc = (e.description || '').toLowerCase() === targetDesc.toLowerCase() ||
-                        (e.description || '').toLowerCase().startsWith(wl.issueKey.toLowerCase());
-      const matchTime = Math.abs(e.started - wStart) < 90 * 1000;
-      return matchDesc && matchTime;
-    });
+  const res = await request(url, { headers: authHeader(apiKey) });
+  if (!res.ok || !Array.isArray(res.json)) return { ok: false, totals: {} };
 
-    if (exists) {
-      skipped++;
-      continue;
+  for (const item of res.json) {
+    const ti = item.timeInterval || {};
+    if (!ti.start || !ti.end) continue;
+    const s = new Date(ti.start).getTime();
+    const en = new Date(ti.end).getTime();
+    if (isNaN(s) || isNaN(en) || en <= s) continue;
+    const d = new Date(s);
+    if (d.getFullYear() === year && d.getMonth() === monthIndex) {
+      const day = d.getDate();
+      totals[day] = (totals[day] || 0) + Math.round((en - s) / 1000);
     }
-
-    const sDate = new Date(wStart);
-    const eDate = new Date(wStart + wl.durationSec * 1000);
-
-    const res = await createEntry(
-      apiKey,
-      workspaceId,
-      sDate,
-      eDate,
-      targetDesc,
-      defaultProjectId,
-      [],
-      billable
-    );
-
-    if (res.ok) created++;
-    else failed++;
   }
 
-  return { created, skipped, failed };
+  return { ok: true, totals };
 }

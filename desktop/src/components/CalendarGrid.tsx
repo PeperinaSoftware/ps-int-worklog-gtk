@@ -5,7 +5,9 @@ import {
   ClockifyEntry,
   GoogleEvent
 } from '../types';
-import { ArrowRight, Copy, Trash2, Edit2, Plus } from 'lucide-react';
+import { getJiraIssueUrl } from '../services/jira';
+import { openExternalUrl } from '../services/http';
+import { ArrowRight, Copy, Trash2, Edit2, Plus, ExternalLink } from 'lucide-react';
 
 interface CalendarGridProps {
   config: AppConfig;
@@ -368,10 +370,13 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 const height = getHeightForDuration(Math.max(1800, (g.endMs - g.startMs) / 1000));
                 if (top + height <= 0 || top >= totalSlots * SLOT_HEIGHT) return null;
 
+                const timeSpan = `${formatTimeHM(g.startMs)} - ${formatTimeHM(g.endMs)}`;
+
                 return (
                   <div
                     key={g.id}
-                    className="absolute left-1 right-1 rounded border border-dashed z-0 opacity-40 pointer-events-none overflow-hidden p-1"
+                    className="absolute left-1 right-1 rounded border border-dashed z-0 opacity-40 pointer-events-auto select-none overflow-hidden p-1"
+                    title={`Google Calendar:\n${g.summary}\n${timeSpan}`}
                     style={{
                       top: `${Math.max(0, top)}px`,
                       height: `${height}px`,
@@ -380,7 +385,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     }}
                   >
                     <div className="text-[10px] font-semibold truncate" style={{ color: g.color }}>
-                      📅 {g.summary}
+                      {g.summary}
                     </div>
                   </div>
                 );
@@ -402,10 +407,14 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     ? 'left-1 w-[calc(50%-4px)]'
                     : 'left-1 right-1';
 
+                  const timeSpan = `${formatTimeHM(w.started)} - ${formatTimeHM(w.started + w.durationSec * 1000)}`;
+                  const fullTooltip = `Jira (${w.instance === 2 ? config.jira2Name || 'Jira 2' : config.jira1Name || 'Jira 1'}):\n${w.issueKey}${w.issueSummary ? `: ${w.issueSummary}` : ''}\n${timeSpan}${w.comment ? `\nComentario: ${w.comment}` : ''}`;
+
                   return (
                     <div
                       key={w.id}
                       onClick={() => onEditJira(w)}
+                      title={fullTooltip}
                       className={`absolute rounded-md p-1.5 shadow border cursor-pointer group/card transition-all z-10 overflow-hidden ${widthClass}`}
                       style={{
                         top: `${Math.max(0, top)}px`,
@@ -418,16 +427,16 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                       <div className="flex flex-col h-full justify-between">
                         <div>
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold text-white tracking-wide truncate">
+                            <span className="text-[11px] font-bold tracking-wide truncate">
                               {w.issueKey}
                             </span>
-                            <span className="text-[10px] text-white/80 font-mono">
-                              {formatTimeHM(w.started)} - {formatTimeHM(w.started + w.durationSec * 1000)}
+                            <span className="text-[10px] opacity-90 font-mono">
+                              {timeSpan}
                             </span>
                           </div>
 
                           {w.issueSummary && height > 36 && (
-                            <div className="text-[10px] text-white/90 line-clamp-2 mt-0.5 leading-tight">
+                            <div className="text-[10px] opacity-90 line-clamp-2 mt-0.5 leading-tight">
                               {w.issueSummary}
                             </div>
                           )}
@@ -435,6 +444,18 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
                         {/* Card Hover Action Buttons */}
                         <div className="flex items-center justify-end gap-1 opacity-0 group-hover/card:opacity-100 transition-opacity">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const site = w.instance === 2 ? config.jira2Site : config.jira1Site;
+                              const url = getJiraIssueUrl(site, w.issueKey);
+                              if (url) openExternalUrl(url);
+                            }}
+                            className="p-1 bg-[#89b4fa]/80 hover:bg-[#89b4fa] rounded text-[#11111b]"
+                            title={`Abrir ${w.issueKey} en Jira (navegador)`}
+                          >
+                            <ExternalLink size={11} />
+                          </button>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -468,15 +489,20 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                   const height = getHeightForDuration(c.durationSec);
                   if (top + height <= 0 || top >= totalSlots * SLOT_HEIGHT) return null;
 
-                  const color = c.projectColor || config.clockifyBlockColor || '#66bb6a';
+                  const color = config.clockifyBlockColor || '#66bb6a';
                   const widthClass = isCombined
                     ? 'left-1/2 w-[calc(50%-4px)]'
                     : 'left-1 right-1';
+
+                  const displayText = (c.description || '').trim() || (c.projectName ? `[${c.projectName}]` : 'Clockify');
+                  const timeSpan = `${formatTimeHM(c.started)} - ${formatTimeHM(c.started + c.durationSec * 1000)}`;
+                  const fullTooltip = `Clockify:\n${c.description || '(Sin descripción)'}${c.projectName ? `\nProyecto: ${c.projectName}` : ''}\n${timeSpan}`;
 
                   return (
                     <div
                       key={c.id}
                       onClick={() => onEditClockify(c)}
+                      title={fullTooltip}
                       className={`absolute rounded-md p-1.5 shadow border cursor-pointer group/card transition-all z-10 overflow-hidden ${widthClass}`}
                       style={{
                         top: `${Math.max(0, top)}px`,
@@ -488,17 +514,17 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                       <div className="flex flex-col h-full justify-between">
                         <div>
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold text-white tracking-wide truncate">
-                              {c.projectName ? `[${c.projectName}]` : 'Clockify'}
+                            <span className="text-[11px] font-bold tracking-wide truncate">
+                              {displayText}
                             </span>
-                            <span className="text-[10px] text-white/80 font-mono">
-                              {formatTimeHM(c.started)} - {formatTimeHM(c.started + c.durationSec * 1000)}
+                            <span className="text-[10px] opacity-90 font-mono shrink-0">
+                              {timeSpan}
                             </span>
                           </div>
 
-                          {c.description && height > 36 && (
-                            <div className="text-[10px] text-white/90 line-clamp-2 mt-0.5 leading-tight font-medium">
-                              {c.description}
+                          {c.projectName && c.description && height > 36 && (
+                            <div className="text-[10px] opacity-90 line-clamp-1 mt-0.5 leading-tight font-medium">
+                              {c.projectName}
                             </div>
                           )}
                         </div>

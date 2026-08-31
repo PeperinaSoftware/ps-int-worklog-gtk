@@ -9,7 +9,9 @@ import {
   Layers,
   CalendarDays,
   Send,
-  ChevronDown
+  ChevronDown,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { AppConfig } from '../types';
 
@@ -95,14 +97,14 @@ export const Header: React.FC<HeaderProps> = ({
 
         <button
           onClick={() => onChangeWeek(getSunday(new Date()))}
-          className={`px-2.5 py-0.5 text-xs font-medium rounded transition flex items-center gap-1 ${
+          className={`w-28 py-0.5 text-xs font-medium rounded transition flex items-center justify-center ${
             weekStart.getTime() === getSunday(new Date()).getTime()
               ? 'bg-[#89b4fa]/20 text-[#89b4fa] font-bold border border-[#89b4fa]/40'
               : 'text-[#cdd6f4] bg-[#313244]/60 hover:bg-[#313244] hover:text-white'
           }`}
           title="Saltar a la semana actual"
         >
-          {weekStart.getTime() === getSunday(new Date()).getTime() ? 'Semana actual' : '← Volver a Hoy'}
+          {weekStart.getTime() === getSunday(new Date()).getTime() ? 'Semana actual' : '← Ir a Hoy'}
         </button>
 
         <button
@@ -117,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
           <ChevronRight size={16} />
         </button>
 
-        <span className="ml-2 text-xs font-semibold text-[#89b4fa]">
+        <span className="w-48 text-center text-xs font-semibold text-[#89b4fa]">
           {formatWeekLabel(weekStart)}
         </span>
       </div>
@@ -254,6 +256,18 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        {/* Theme quick switch button */}
+        <button
+          onClick={() => {
+            const nextTheme = config.theme === 'light' ? 'dark' : config.theme === 'dark' ? 'system' : 'light';
+            onUpdateConfig({ theme: nextTheme });
+          }}
+          className="p-1.5 text-[#a6adc8] hover:text-[#cdd6f4] hover:bg-[#313244] bg-[#11111b] border border-[#313244] rounded-lg transition"
+          title={`Tema visual: ${config.theme || 'dark'} (clic para alternar Oscuro/Claro/Sistema)`}
+        >
+          {config.theme === 'light' ? <Sun size={15} className="text-[#f9e2af]" /> : <Moon size={15} className="text-[#89b4fa]" />}
+        </button>
 
         {/* Settings button */}
         <button

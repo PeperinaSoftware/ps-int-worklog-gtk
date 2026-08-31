@@ -41,6 +41,7 @@ export interface AppConfig {
   worklogBottomView: 'rings' | 'subtasks' | 'heatmap';
   worklogBottomJiraInstance: 1 | 2;
   worklogShowIssueSummary: boolean;
+  theme: 'dark' | 'light' | 'system';
 }
 
 export interface WorklogEntry {

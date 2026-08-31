@@ -8,18 +8,89 @@
   }
 }
 
-/* Custom Scrollbar for dark theme */
+/* Light theme overrides */
+.light {
+  color-scheme: light;
+}
+
+.light body {
+  background-color: #f2f4f8 !important;
+  color: #2e3440 !important;
+}
+
+.light .bg-\[\#11111b\] {
+  background-color: #e5e9f0 !important;
+}
+
+.light .bg-\[\#181825\] {
+  background-color: #d8dee9 !important;
+}
+
+.light .bg-\[\#181825\]\/60 {
+  background-color: #d8dee9 !important;
+}
+
+.light .bg-\[\#1e1e2e\] {
+  background-color: #eceff4 !important;
+}
+
+.light .bg-\[\#11111b\]\/40 {
+  background-color: #f8fafc !important;
+}
+
+.light .border-\[\#313244\] {
+  border-color: #c8d0e0 !important;
+}
+
+.light .border-\[\#313244\]\/40 {
+  border-color: #d8dee9 !important;
+}
+
+.light .border-\[\#313244\]\/60 {
+  border-color: #c8d0e0 !important;
+}
+
+.light .border-\[\#313244\]\/25 {
+  border-color: #e5e9f0 !important;
+}
+
+.light .text-\[\#cdd6f4\] {
+  color: #2e3440 !important;
+}
+
+.light .text-\[\#a6adc8\] {
+  color: #4c566a !important;
+}
+
+.light .text-\[\#6c7086\] {
+  color: #5e81ac !important;
+  font-weight: 600 !important;
+}
+
+.light .text-white {
+  color: #1e293b !important;
+}
+
+.light .text-white\/80 {
+  color: #334155 !important;
+}
+
+.light .text-white\/90 {
+  color: #1e293b !important;
+}
+
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(17, 17, 27, 0.5);
+  background: rgba(17, 17, 27, 0.2);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(49, 50, 68, 0.8);
+  background: rgba(49, 50, 68, 0.6);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(137, 180, 250, 0.5);
+  background: rgba(137, 180, 250, 0.7);
 }

@@ -12,10 +12,16 @@ function authHeader(email: string, token: string): Record<string, string> {
   };
 }
 
-function cleanSite(site: string): string {
-  let s = site.trim();
+export function cleanSite(site: string): string {
+  let s = (site || '').trim();
   if (s.endsWith('/')) s = s.slice(0, -1);
   return s;
+}
+
+export function getJiraIssueUrl(site: string, issueKey: string): string {
+  if (!site || !issueKey) return '';
+  const s = cleanSite(site);
+  return `${s}/browse/${encodeURIComponent(issueKey.trim())}`;
 }
 
 function formatJqlDate(d: Date): string {

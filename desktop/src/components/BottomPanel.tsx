@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { AppConfig, SprintInfo, JiraIssue } from '../types';
-import { fetchSprintInfo, fetchSubtasks, fetchMonthTotals } from '../services/jira';
-import { CircleGauge, ListTodo, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { fetchSprintInfo, fetchSubtasks, fetchMonthTotals, getJiraIssueUrl, cleanSite } from '../services/jira';
+import { fetchClockifyMonthTotals } from '../services/clockify';
+import { openExternalUrl } from '../services/http';
+import { CircleGauge, ListTodo, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, CheckSquare, ExternalLink } from 'lucide-react';
 
 interface BottomPanelProps {
   config: AppConfig;
@@ -25,32 +27,51 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
 
   const [sprint, setSprint] = useState<SprintInfo | null>(null);
   const [subtasks, setSubtasks] = useState<JiraIssue[]>([]);
-  const [monthTotals, setMonthTotals] = useState<Record<number, number>>({});
+  const [jiraMonthTotals, setJiraMonthTotals] = useState<Record<number, number>>({});
+  const [clkMonthTotals, setClkMonthTotals] = useState<Record<number, number>>({});
   const [currentMonthDate, setCurrentMonthDate] = useState<Date>(new Date());
   const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!activeSite || !activeEmail || !activeToken) return;
-
     if (config.worklogBottomView === 'rings') {
-      setLoading(true);
-      fetchSprintInfo(activeSite, activeEmail, activeToken, null).then((res) => {
-        setLoading(false);
-        if (res.ok) setSprint(res.sprint);
-      });
+      if (activeSite && activeEmail && activeToken) {
+        setLoading(true);
+        fetchSprintInfo(activeSite, activeEmail, activeToken, null).then((res) => {
+          setLoading(false);
+          if (res.ok) setSprint(res.sprint);
+        });
+      }
     } else if (config.worklogBottomView === 'subtasks') {
-      setLoading(true);
-      fetchSubtasks(activeSite, activeEmail, activeToken, activeSubtaskJql).then((res) => {
-        setLoading(false);
-        if (res.ok) setSubtasks(res.subtasks);
-      });
+      if (activeSite && activeEmail && activeToken) {
+        setLoading(true);
+        fetchSubtasks(activeSite, activeEmail, activeToken, activeSubtaskJql).then((res) => {
+          setLoading(false);
+          if (res.ok) setSubtasks(res.subtasks);
+        });
+      }
     } else if (config.worklogBottomView === 'heatmap') {
       setLoading(true);
       const y = currentMonthDate.getFullYear();
       const m = currentMonthDate.getMonth();
-      fetchMonthTotals(activeSite, activeEmail, activeToken, null, y, m).then((res) => {
+
+      const promises: Promise<any>[] = [];
+
+      if (activeSite && activeEmail && activeToken) {
+        promises.push(fetchMonthTotals(activeSite, activeEmail, activeToken, null, y, m));
+      } else {
+        promises.push(Promise.resolve({ ok: true, totals: {} }));
+      }
+
+      if (config.clockifyApiKey && config.clockifyWorkspaceId && config.clockifyUserId) {
+        promises.push(fetchClockifyMonthTotals(config.clockifyApiKey, config.clockifyWorkspaceId, config.clockifyUserId, y, m));
+      } else {
+        promises.push(Promise.resolve({ ok: true, totals: {} }));
+      }
+
+      Promise.all(promises).then(([jRes, cRes]) => {
         setLoading(false);
-        if (res.ok) setMonthTotals(res.totals);
+        if (jRes.ok) setJiraMonthTotals(jRes.totals);
+        if (cRes.ok) setClkMonthTotals(cRes.totals);
       });
     }
   }, [
@@ -60,6 +81,9 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     activeEmail,
     activeToken,
     activeSubtaskJql,
+    config.clockifyApiKey,
+    config.clockifyWorkspaceId,
+    config.clockifyUserId,
     currentMonthDate,
   ]);
 
@@ -72,8 +96,39 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     return `${h}h${m > 0 ? ` ${m}m` : ''}`;
   };
 
+  const formatDecHours = (sec: number) => {
+    if (!sec || sec <= 0) return '-';
+    const num = sec / 3600;
+    return num.toFixed(1).replace('.0', '');
+  };
+
+  const getCellColor = (hours: number) => {
+    if (hours >= 4) return 'bg-[#a6e3a1]/30 text-[#a6e3a1] font-bold border-[#a6e3a1]/50';
+    if (hours >= 2) return 'bg-[#89b4fa]/25 text-[#89b4fa] font-semibold border-[#89b4fa]/40';
+    if (hours > 0) return 'bg-[#fab387]/25 text-[#fab387] border-[#fab387]/40';
+    return 'bg-[#11111b]/40 text-[#6c7086] border-[#313244]/40';
+  };
+
+  const daysInMonth = new Date(
+    currentMonthDate.getFullYear(),
+    currentMonthDate.getMonth() + 1,
+    0
+  ).getDate();
+
+  const dowLetters = ['D', 'L', 'M', 'Mi', 'J', 'V', 'S'];
+
+  // Calculate month totals
+  let totalClkMonthSec = 0;
+  Object.values(clkMonthTotals).forEach((s) => (totalClkMonthSec += s));
+  let totalJiraMonthSec = 0;
+  Object.values(jiraMonthTotals).forEach((s) => (totalJiraMonthSec += s));
+
+  // Compute Sprint Hours Percentage (consumed / (available + consumed) * 100)
+  const totalSprintEstimate = sprint ? (sprint.availableSec + sprint.consumedSec) : 0;
+  const hoursPct = totalSprintEstimate > 0 ? Math.min(100, Math.round((sprint!.consumedSec / totalSprintEstimate) * 100)) : 0;
+
   return (
-    <div className="bg-[#181825] border-t border-[#313244] p-3 flex items-center justify-between gap-4 select-none h-40">
+    <div className="bg-[#181825] border-t border-[#313244] p-2.5 flex items-center justify-between gap-3 select-none h-44">
       {/* Main View Area */}
       <div className="flex-1 h-full overflow-hidden flex items-center">
         {/* RINGS VIEW */}
@@ -96,10 +151,13 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                         style={{ color: activeColor }}
                         strokeDasharray={`${Math.min(
                           100,
-                          Math.round(
-                            ((Date.now() - new Date(sprint.startDate).getTime()) /
-                              (new Date(sprint.endDate).getTime() - new Date(sprint.startDate).getTime())) *
-                              100
+                          Math.max(
+                            0,
+                            Math.round(
+                              ((Date.now() - new Date(sprint.startDate).getTime()) /
+                                (new Date(sprint.endDate).getTime() - new Date(sprint.startDate).getTime())) *
+                                100
+                            )
                           )
                         )}, 100`}
                         strokeWidth="3.5"
@@ -132,17 +190,24 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Instance Badge */}
-                <div
-                  className="px-3 py-1 rounded-full text-xs font-bold border"
+                {/* Instance Badge (Clickable to open Jira site) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = cleanSite(activeSite);
+                    if (url) openExternalUrl(url);
+                  }}
+                  className="px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1 hover:brightness-125 transition"
                   style={{
                     backgroundColor: `${activeColor}20`,
                     borderColor: activeColor,
                     color: activeColor,
                   }}
+                  title={`Abrir sitio de ${activeName} en el navegador`}
                 >
-                  {activeName}
-                </div>
+                  <span>{activeName}</span>
+                  <ExternalLink size={10} />
+                </button>
 
                 {/* Hours Gauge */}
                 <div className="flex items-center gap-3">
@@ -157,11 +222,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                       />
                       <path
                         className="text-[#a6e3a1]"
-                        strokeDasharray={`${
-                          sprint.availableSec > 0
-                            ? Math.min(100, Math.round((sprint.consumedSec / sprint.availableSec) * 100))
-                            : 0
-                        }, 100`}
+                        strokeDasharray={`${hoursPct}, 100`}
                         strokeWidth="3.5"
                         strokeLinecap="round"
                         stroke="currentColor"
@@ -171,10 +232,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                     </svg>
                     <div className="absolute text-center flex flex-col items-center">
                       <span className="text-[11px] font-bold text-[#a6e3a1]">
-                        {sprint.availableSec > 0
-                          ? Math.round((sprint.consumedSec / sprint.availableSec) * 100)
-                          : 0}
-                        %
+                        {hoursPct}%
                       </span>
                       <span className="text-[9px] text-[#a6adc8]">Horas</span>
                     </div>
@@ -184,7 +242,10 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                       Imputadas: {formatHours(sprint.consumedSec)}
                     </span>
                     <span className="text-[#a6adc8] text-[11px]">
-                      Disponibles: {formatHours(sprint.availableSec)}
+                      Pendientes: {formatHours(sprint.availableSec)}
+                    </span>
+                    <span className="text-[#6c7086] text-[10px]">
+                      Total: {formatHours(totalSprintEstimate)}
                     </span>
                   </div>
                 </div>
@@ -203,7 +264,15 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         {config.worklogBottomView === 'subtasks' && (
           <div className="w-full h-full flex flex-col overflow-hidden">
             <div className="flex items-center justify-between pb-1 border-b border-[#313244] text-xs font-bold text-[#cdd6f4]">
-              <span>{activeInstance === 2 ? 'Tickets / Tareas asignadas' : 'Subtareas del Sprint'}</span>
+              <span>
+                {subtasks.length > 0
+                  ? subtasks.every((s) => (s.issuetype || '').toLowerCase().includes('sub'))
+                    ? `${activeName}: Subtareas del Sprint`
+                    : `${activeName}: Tickets / Tareas asignadas`
+                  : activeSubtaskJql.includes('subTaskIssueTypes')
+                  ? `${activeName}: Subtareas del Sprint`
+                  : `${activeName}: Tickets / Tareas asignadas`}
+              </span>
               <span className="text-[11px] text-[#a6adc8]">
                 {subtasks.length} {subtasks.length === 1 ? 'tarea' : 'tareas'}
               </span>
@@ -215,9 +284,20 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 </div>
               ) : (
                 subtasks.map((st) => (
-                  <div key={st.key} className="flex items-center justify-between py-1 text-xs hover:bg-[#11111b]/50 px-1 rounded">
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="font-mono text-[#89b4fa] font-bold text-[11px]">{st.key}</span>
+                  <div key={st.key} className="flex items-center justify-between py-1 text-xs hover:bg-[#11111b]/50 px-1.5 rounded group/st">
+                    <div className="flex items-center gap-2 truncate flex-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = getJiraIssueUrl(activeSite, st.key);
+                          if (url) openExternalUrl(url);
+                        }}
+                        className="font-mono text-[#89b4fa] font-bold text-[11px] hover:underline flex items-center gap-0.5 shrink-0"
+                        title={`Abrir ${st.key} en Jira`}
+                      >
+                        <span>{st.key}</span>
+                        <ExternalLink size={9} className="opacity-0 group-hover/st:opacity-100 transition-opacity" />
+                      </button>
                       <span className="truncate text-[#cdd6f4]">{st.summary}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 text-[11px]">
@@ -235,73 +315,136 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           </div>
         )}
 
-        {/* MONTHLY HEATMAP VIEW */}
+        {/* MONTHLY HEATMAP VIEW (CLOCKIFY + JIRA COMBINED MATRIX) */}
         {config.worklogBottomView === 'heatmap' && (
-          <div className="w-full h-full flex flex-col overflow-hidden">
+          <div className="w-full h-full flex flex-col overflow-hidden justify-between">
+            {/* Header: navigation + totals */}
             <div className="flex items-center justify-between pb-1 border-b border-[#313244]">
               <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-[#cdd6f4]">Horas del mes</span>
+                <div className="flex items-center gap-1 bg-[#11111b] px-1.5 py-0.5 rounded border border-[#313244]">
+                  <button
+                    onClick={() => {
+                      const prev = new Date(currentMonthDate);
+                      prev.setMonth(prev.getMonth() - 1);
+                      setCurrentMonthDate(prev);
+                    }}
+                    className="p-0.5 hover:bg-[#313244] rounded text-[#a6adc8] hover:text-white"
+                    title="Mes anterior"
+                  >
+                    <ChevronLeft size={13} />
+                  </button>
+                  <span className="text-xs font-semibold text-[#89b4fa] px-1 capitalize">
+                    {currentMonthDate.toLocaleString('es', { month: 'long', year: 'numeric' })}
+                  </span>
+                  <button
+                    onClick={() => {
+                      const next = new Date(currentMonthDate);
+                      next.setMonth(next.getMonth() + 1);
+                      setCurrentMonthDate(next);
+                    }}
+                    className="p-0.5 hover:bg-[#313244] rounded text-[#a6adc8] hover:text-white"
+                    title="Mes siguiente"
+                  >
+                    <ChevronRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Month totals per source (Clickable to open web apps) */}
+              <div className="flex items-center gap-3 text-[11px]">
                 <button
-                  onClick={() => {
-                    const prev = new Date(currentMonthDate);
-                    prev.setMonth(prev.getMonth() - 1);
-                    setCurrentMonthDate(prev);
-                  }}
-                  className="p-1 hover:bg-[#313244] rounded text-[#a6adc8]"
+                  type="button"
+                  onClick={() => openExternalUrl('https://app.clockify.me/tracker')}
+                  className="flex items-center gap-1 text-[#66bb6a] font-semibold hover:underline"
+                  title="Abrir Clockify Tracker en el navegador"
                 >
-                  <ChevronLeft size={14} />
+                  <Clock size={12} />
+                  <span>Clockify: {formatHours(totalClkMonthSec)}</span>
+                  <ExternalLink size={9} />
                 </button>
-                <span className="text-xs font-bold text-[#cdd6f4]">
-                  {currentMonthDate.toLocaleString('es', { month: 'long', year: 'numeric' })}
-                </span>
                 <button
+                  type="button"
                   onClick={() => {
-                    const next = new Date(currentMonthDate);
-                    next.setMonth(next.getMonth() + 1);
-                    setCurrentMonthDate(next);
+                    const url = cleanSite(activeSite);
+                    if (url) openExternalUrl(url);
                   }}
-                  className="p-1 hover:bg-[#313244] rounded text-[#a6adc8]"
+                  className="flex items-center gap-1 font-semibold hover:underline"
+                  style={{ color: activeColor }}
+                  title={`Abrir ${activeName} en el navegador`}
                 >
-                  <ChevronRight size={14} />
+                  <CheckSquare size={12} />
+                  <span>{activeName}: {formatHours(totalJiraMonthSec)}</span>
+                  <ExternalLink size={9} />
                 </button>
               </div>
-              <span className="text-[11px] text-[#a6adc8]">
-                Clic en un día para saltar a esa semana
-              </span>
             </div>
 
-            {/* Days row */}
-            <div className="flex-1 flex items-center justify-between gap-1 overflow-x-auto py-1">
-              {Array.from({
-                length: new Date(
-                  currentMonthDate.getFullYear(),
-                  currentMonthDate.getMonth() + 1,
-                  0
-                ).getDate(),
-              }).map((_, idx) => {
-                const dayNum = idx + 1;
-                const sec = monthTotals[dayNum] || 0;
-                const hours = Math.round((sec / 3600) * 10) / 10;
+            {/* Complete Heatmap Matrix */}
+            <div className="flex items-center w-full overflow-x-auto gap-0.5 py-1">
+              {/* Row Icons on left */}
+              <div className="flex flex-col gap-1 pr-1.5 border-r border-[#313244] shrink-0 text-center">
+                <div className="h-3 text-[10px] text-[#6c7086] font-semibold flex items-center justify-center">Día</div>
+                <div className="h-3 text-[10px] text-[#6c7086] font-bold flex items-center justify-center">N°</div>
+                <div className="h-4 flex items-center justify-center text-[#66bb6a]" title="Clockify">
+                  <Clock size={12} />
+                </div>
+                <div className="h-4 flex items-center justify-center" style={{ color: activeColor }} title={activeName}>
+                  <CheckSquare size={12} />
+                </div>
+              </div>
 
-                let tileBg = 'bg-[#11111b] text-[#6c7086] border-[#313244]';
-                if (hours >= 8) tileBg = 'bg-[#a6e3a1]/25 text-[#a6e3a1] font-bold border-[#a6e3a1]/50';
-                else if (hours >= 4) tileBg = 'bg-[#89b4fa]/25 text-[#89b4fa] font-semibold border-[#89b4fa]/50';
-                else if (hours > 0) tileBg = 'bg-[#fab387]/25 text-[#fab387] border-[#fab387]/50';
+              {/* Day Columns */}
+              {Array.from({ length: daysInMonth }).map((_, idx) => {
+                const dayNum = idx + 1;
+                const date = new Date(currentMonthDate.getFullYear(), currentMonthDate.getMonth(), dayNum);
+                const dayOfWeek = date.getDay();
+                const isWk = dayOfWeek === 0 || dayOfWeek === 6;
+
+                const clkSec = clkMonthTotals[dayNum] || 0;
+                const jiraSec = jiraMonthTotals[dayNum] || 0;
+
+                const clkHours = Math.round((clkSec / 3600) * 10) / 10;
+                const jiraHours = Math.round((jiraSec / 3600) * 10) / 10;
 
                 return (
-                  <button
+                  <div
                     key={dayNum}
                     onClick={() => {
-                      const d = new Date(currentMonthDate.getFullYear(), currentMonthDate.getMonth(), dayNum);
-                      const sun = new Date(d);
+                      const sun = new Date(date);
                       sun.setDate(sun.getDate() - sun.getDay());
                       onSelectDate(sun);
                     }}
-                    className={`flex flex-col items-center justify-center min-w-[28px] h-12 rounded border transition hover:scale-105 ${tileBg}`}
-                    title={`${dayNum} de ${currentMonthDate.toLocaleString('es', { month: 'long' })}: ${hours}h`}
+                    className="flex-1 flex flex-col gap-1 items-center min-w-[20px] max-w-[32px] cursor-pointer group"
+                    title={`${dayNum} de ${currentMonthDate.toLocaleString('es', { month: 'long' })}:\nClockify: ${clkHours}h\n${activeName}: ${jiraHours}h\nClic para saltar a esta semana`}
                   >
-                    <span className="text-[10px]">{dayNum}</span>
-                    <span className="text-[9px] font-mono">{hours > 0 ? `${hours}h` : '-'}</span>
-                  </button>
+                    {/* Day letter */}
+                    <div className={`h-3 text-[10px] font-semibold ${isWk ? 'text-[#6c7086]' : 'text-[#cdd6f4]'}`}>
+                      {dowLetters[dayOfWeek]}
+                    </div>
+                    {/* Day number */}
+                    <div className={`h-3 text-[10px] ${isWk ? 'text-[#6c7086]' : 'text-[#89b4fa] font-bold'}`}>
+                      {dayNum}
+                    </div>
+
+                    {/* Clockify Cell */}
+                    <div
+                      className={`w-full h-4 rounded text-[9px] font-mono flex items-center justify-center border transition group-hover:brightness-125 ${getCellColor(
+                        clkHours
+                      )}`}
+                    >
+                      {formatDecHours(clkSec)}
+                    </div>
+
+                    {/* Jira Cell */}
+                    <div
+                      className={`w-full h-4 rounded text-[9px] font-mono flex items-center justify-center border transition group-hover:brightness-125 ${getCellColor(
+                        jiraHours
+                      )}`}
+                    >
+                      {formatDecHours(jiraSec)}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -310,7 +453,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
       </div>
 
       {/* Right Controls: Instance Switch + View Switch */}
-      <div className="flex flex-col items-center gap-2 pl-3 border-l border-[#313244]">
+      <div className="flex flex-col items-center gap-2 pl-2.5 border-l border-[#313244]">
         {/* Jira 1 / Jira 2 switch */}
         {config.jira2Enabled && (
           <div className="flex flex-col gap-1">
@@ -372,7 +515,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 ? 'bg-[#89b4fa] text-[#11111b]'
                 : 'text-[#a6adc8] hover:bg-[#313244]'
             }`}
-            title="Heatmap Mensual"
+            title="Heatmap Mensual (Clockify / Jira)"
           >
             <CalendarIcon size={14} />
           </button>

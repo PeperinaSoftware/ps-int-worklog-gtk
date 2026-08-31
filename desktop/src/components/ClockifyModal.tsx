@@ -57,6 +57,28 @@ export const ClockifyModal: React.FC<ClockifyModalProps> = ({
     initialEntry ? initialEntry.billable : config.clockifyBillableDefault !== false
   );
 
+  // Sync state whenever modal opens or initialEntry/initialTimes changes
+  React.useEffect(() => {
+    if (initialEntry) {
+      setStartMs(initialEntry.started);
+      setEndMs(initialEntry.started + initialEntry.durationSec * 1000);
+      setDescription(initialEntry.description || '');
+      setProjectId(initialEntry.projectId || config.clockifyDefaultProjectId || '');
+      setSelectedTags(initialEntry.tagIds || []);
+      setBillable(initialEntry.billable);
+    } else {
+      const s = initialTimes?.startMs || Date.now();
+      const e = initialTimes?.endMs || s + 3600000;
+      setStartMs(s);
+      setEndMs(e);
+      setDescription('');
+      setProjectId(config.clockifyDefaultProjectId || '');
+      setSelectedTags([]);
+      setBillable(config.clockifyBillableDefault !== false);
+    }
+    setErrorMsg('');
+  }, [isOpen, initialEntry, initialTimes, config]);
+
   const [saving, setSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 

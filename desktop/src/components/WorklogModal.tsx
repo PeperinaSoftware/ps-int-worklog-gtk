@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { AppConfig, WorklogEntry, JiraIssue } from '../types';
-import { fetchAssignableIssues, validateIssueKey } from '../services/jira';
-import { X, Search, Check, RefreshCw, Clock, Plus, Minus, Info } from 'lucide-react';
+import { fetchAssignableIssues, validateIssueKey, getJiraIssueUrl } from '../services/jira';
+import { openExternalUrl } from '../services/http';
+import { X, Search, Check, RefreshCw, Clock, Plus, Minus, Info, ExternalLink } from 'lucide-react';
 
 interface WorklogModalProps {
   isOpen: boolean;
@@ -102,6 +103,30 @@ export const WorklogModal: React.FC<WorklogModalProps> = ({
     }
   }, [detectedClockifyInfo, activeTab]);
 
+  // Sync state whenever modal opens or initialEntry/initialTimes changes
+  useEffect(() => {
+    if (initialEntry) {
+      setActiveTab(initialEntry.instance);
+      setStartMs(initialEntry.started);
+      setEndMs(initialEntry.started + initialEntry.durationSec * 1000);
+      setSelectedKey(initialEntry.issueKey);
+      setSelectedSummary(initialEntry.issueSummary || '');
+      setComment(initialEntry.comment || '');
+    } else {
+      if (detectedClockifyInfo?.targetInstance) {
+        setActiveTab(detectedClockifyInfo.targetInstance);
+      }
+      const s = initialTimes?.startMs || Date.now();
+      const e = initialTimes?.endMs || s + 3600000;
+      setStartMs(s);
+      setEndMs(e);
+      setSelectedKey(detectedClockifyInfo?.key || '');
+      setSelectedSummary(detectedClockifyInfo?.summary || '');
+      setComment(detectedClockifyInfo?.description || '');
+    }
+    setStatusMessage('');
+  }, [isOpen, initialEntry, initialTimes, detectedClockifyInfo]);
+
   const handleSearchEnter = async () => {
     const q = searchTerm.trim().toUpperCase();
     const match = q.match(/\b([A-Za-z][A-Za-z0-9_]+-\d+)\b/);
@@ -199,15 +224,29 @@ export const WorklogModal: React.FC<WorklogModalProps> = ({
 
         {/* Smart Detection Banner */}
         {detectedClockifyInfo && (
-          <div className="bg-[#89b4fa]/15 border-b border-[#89b4fa]/30 px-5 py-2.5 flex items-center gap-2.5">
-            <Info size={18} className="text-[#89b4fa] shrink-0" />
-            <div className="text-xs text-[#cdd6f4]">
-              <span className="font-semibold text-[#89b4fa]">
-                💡 Se detectó el ticket {detectedClockifyInfo.key}
-              </span>{' '}
-              para {activeTab === 2 ? config.jira2Name || 'Jira 2' : config.jira1Name || 'Jira 1'}.
-              Verificá los datos antes de confirmar:
+          <div className="bg-[#89b4fa]/15 border-b border-[#89b4fa]/30 px-5 py-2.5 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <Info size={18} className="text-[#89b4fa] shrink-0" />
+              <div className="text-xs text-[#cdd6f4]">
+                <span className="font-semibold text-[#89b4fa]">
+                  💡 Se detectó el ticket {detectedClockifyInfo.key}
+                </span>{' '}
+                para {activeTab === 2 ? config.jira2Name || 'Jira 2' : config.jira1Name || 'Jira 1'}.
+                Verificá los datos antes de confirmar:
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                const url = getJiraIssueUrl(activeSite, detectedClockifyInfo.key);
+                if (url) openExternalUrl(url);
+              }}
+              className="px-2 py-1 bg-[#89b4fa]/20 hover:bg-[#89b4fa]/30 border border-[#89b4fa]/40 rounded text-[#89b4fa] text-[11px] font-semibold flex items-center gap-1 shrink-0"
+              title="Abrir ticket en el navegador"
+            >
+              <span>Ver en Jira</span>
+              <ExternalLink size={11} />
+            </button>
           </div>
         )}
 
@@ -375,11 +414,23 @@ export const WorklogModal: React.FC<WorklogModalProps> = ({
                           : 'hover:bg-[#181825] text-[#cdd6f4]'
                       }`}
                     >
-                      <div className="flex items-center gap-2 truncate">
-                        <span className="font-mono text-[11px] text-[#89b4fa]">{issue.key}</span>
+                      <div className="flex items-center gap-2 truncate flex-1">
+                        <span className="font-mono text-[11px] text-[#89b4fa] font-bold">{issue.key}</span>
                         <span className="truncate">{issue.summary}</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0 text-[11px] text-[#a6adc8]">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const url = getJiraIssueUrl(activeSite, issue.key);
+                            if (url) openExternalUrl(url);
+                          }}
+                          className="p-1 hover:bg-[#313244] hover:text-[#89b4fa] rounded transition"
+                          title="Abrir en Jira (navegador)"
+                        >
+                          <ExternalLink size={12} />
+                        </button>
                         <span className="bg-[#313244] px-1.5 py-0.5 rounded text-[10px]">
                           {issue.status}
                         </span>
@@ -392,11 +443,25 @@ export const WorklogModal: React.FC<WorklogModalProps> = ({
             </div>
           )}
 
-          {/* Selected Ticket Echo */}
+          {/* Selected Ticket Echo with External Link */}
           {selectedKey && (
-            <div className="p-2.5 bg-[#89b4fa]/10 border border-[#89b4fa]/30 rounded-lg text-xs">
-              <span className="font-bold text-[#89b4fa]">{selectedKey}:</span>{' '}
-              <span className="text-[#cdd6f4]">{selectedSummary || '(Sin título)'}</span>
+            <div className="p-2.5 bg-[#89b4fa]/10 border border-[#89b4fa]/30 rounded-lg text-xs flex items-center justify-between gap-2">
+              <div className="truncate">
+                <span className="font-bold text-[#89b4fa] font-mono">{selectedKey}:</span>{' '}
+                <span className="text-[#cdd6f4]">{selectedSummary || '(Sin título)'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const url = getJiraIssueUrl(activeSite, selectedKey);
+                  if (url) openExternalUrl(url);
+                }}
+                className="px-2 py-1 bg-[#89b4fa]/20 hover:bg-[#89b4fa]/30 text-[#89b4fa] rounded text-[11px] font-semibold flex items-center gap-1 shrink-0 border border-[#89b4fa]/40 transition"
+                title="Abrir ticket en el navegador"
+              >
+                <span>Abrir en Jira</span>
+                <ExternalLink size={11} />
+              </button>
             </div>
           )}
 
