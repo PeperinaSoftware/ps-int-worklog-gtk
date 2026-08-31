@@ -95,9 +95,14 @@ export const Header: React.FC<HeaderProps> = ({
 
         <button
           onClick={() => onChangeWeek(getSunday(new Date()))}
-          className="px-2.5 py-0.5 text-xs font-medium text-[#cdd6f4] hover:bg-[#313244] rounded transition"
+          className={`px-2.5 py-0.5 text-xs font-medium rounded transition flex items-center gap-1 ${
+            weekStart.getTime() === getSunday(new Date()).getTime()
+              ? 'bg-[#89b4fa]/20 text-[#89b4fa] font-bold border border-[#89b4fa]/40'
+              : 'text-[#cdd6f4] bg-[#313244]/60 hover:bg-[#313244] hover:text-white'
+          }`}
+          title="Saltar a la semana actual"
         >
-          Hoy
+          {weekStart.getTime() === getSunday(new Date()).getTime() ? 'Semana actual' : '← Volver a Hoy'}
         </button>
 
         <button

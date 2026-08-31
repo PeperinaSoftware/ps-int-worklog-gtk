@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AppConfig } from '../types';
 import { getMyself } from '../services/jira';
 import { getUser } from '../services/clockify';
+import { testGoogleCalendar } from '../services/googleCalendar';
 import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -34,17 +35,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const site = instance === 1 ? form.jira1Site : form.jira2Site;
     const email = instance === 1 ? form.jira1Email : form.jira2Email;
     const token = instance === 1 ? form.jira1Token : form.jira2Token;
+    const name = instance === 1 ? (form.jira1Name || 'Jira 1') : (form.jira2Name || 'Jira 2');
 
     if (!site || !email || !token) {
-      setTestResult({ msg: 'Completá URL, Email y Token antes de probar.', ok: false });
+      setTestResult({ msg: `Completá URL, Email y Token de ${name} antes de probar.`, ok: false });
       return;
     }
 
     const accountId = await getMyself(site, email, token);
     if (accountId) {
-      setTestResult({ msg: `✓ Conexión exitosa. Account ID: ${accountId}`, ok: true });
+      setTestResult({ msg: `✓ Conexión exitosa con ${name}. Account ID: ${accountId}`, ok: true });
     } else {
-      setTestResult({ msg: '✗ Error al conectar con Jira. Revisá tus credenciales.', ok: false });
+      setTestResult({ msg: `✗ Error al conectar con ${name}. Revisá la URL, el Email y el Token.`, ok: false });
     }
   };
 
@@ -61,10 +63,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         clockifyUserId: res.userId || prev.clockifyUserId,
         clockifyWorkspaceId: res.defaultWorkspace || prev.clockifyWorkspaceId,
       }));
-      setTestResult({ msg: `✓ Conexión exitosa con Clockify. Workspace: ${res.defaultWorkspace || 'detectado'}`, ok: true });
+      setTestResult({ msg: `✓ Conexión exitosa con Clockify. Workspace ID: ${res.defaultWorkspace || 'detectado'}`, ok: true });
     } else {
-      setTestResult({ msg: `✗ Error al conectar: ${res.error}`, ok: false });
+      setTestResult({ msg: `✗ Error al conectar con Clockify: ${res.error}`, ok: false });
     }
+  };
+
+  const handleTestGoogle = async () => {
+    setTestResult(null);
+    const res = await testGoogleCalendar(
+      form.googleClientId,
+      form.googleClientSecret,
+      form.googleRefreshToken,
+      form.googleCalendarIds
+    );
+    setTestResult({ msg: res.msg, ok: res.ok });
+  };
+
+  const calColors = (form.googleCalendarColors || '#e74c3c,#3498db,#2ecc71')
+    .split(',')
+    .map((s) => s.trim() || '#e74c3c');
+
+  const updateCalColor = (index: number, color: string) => {
+    const arr = [...calColors];
+    while (arr.length < 3) arr.push('#e74c3c');
+    arr[index] = color;
+    setForm({ ...form, googleCalendarColors: arr.join(',') });
   };
 
   const handleSave = async () => {
@@ -92,7 +116,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex border-b border-[#313244] bg-[#11111b] px-4 text-xs font-semibold overflow-x-auto">
           <button
             onClick={() => { setActiveTab('general'); setTestResult(null); }}
-            className={`py-2.5 px-3 border-b-2 transition ${
+            className={`py-2.5 px-3 border-b-2 transition whitespace-nowrap ${
               activeTab === 'general'
                 ? 'border-[#89b4fa] text-[#89b4fa]'
                 : 'border-transparent text-[#a6adc8] hover:text-[#cdd6f4]'
@@ -102,27 +126,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
           <button
             onClick={() => { setActiveTab('jira1'); setTestResult(null); }}
-            className={`py-2.5 px-3 border-b-2 transition ${
+            className={`py-2.5 px-3 border-b-2 transition whitespace-nowrap ${
               activeTab === 'jira1'
                 ? 'border-[#42a5f5] text-[#42a5f5]'
                 : 'border-transparent text-[#a6adc8] hover:text-[#cdd6f4]'
             }`}
           >
-            {form.jira1Name || 'Jira 1'}
+            Jira 1 ({form.jira1Name || 'Sin etiqueta'})
           </button>
           <button
             onClick={() => { setActiveTab('jira2'); setTestResult(null); }}
-            className={`py-2.5 px-3 border-b-2 transition ${
+            className={`py-2.5 px-3 border-b-2 transition whitespace-nowrap ${
               activeTab === 'jira2'
                 ? 'border-[#26a69a] text-[#26a69a]'
                 : 'border-transparent text-[#a6adc8] hover:text-[#cdd6f4]'
             }`}
           >
-            {form.jira2Name || 'Jira 2'}
+            Jira 2 ({form.jira2Name || 'Sin etiqueta'})
           </button>
           <button
             onClick={() => { setActiveTab('clockify'); setTestResult(null); }}
-            className={`py-2.5 px-3 border-b-2 transition ${
+            className={`py-2.5 px-3 border-b-2 transition whitespace-nowrap ${
               activeTab === 'clockify'
                 ? 'border-[#66bb6a] text-[#66bb6a]'
                 : 'border-transparent text-[#a6adc8] hover:text-[#cdd6f4]'
@@ -132,7 +156,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
           <button
             onClick={() => { setActiveTab('google'); setTestResult(null); }}
-            className={`py-2.5 px-3 border-b-2 transition ${
+            className={`py-2.5 px-3 border-b-2 transition whitespace-nowrap ${
               activeTab === 'google'
                 ? 'border-[#f38ba8] text-[#f38ba8]'
                 : 'border-transparent text-[#a6adc8] hover:text-[#cdd6f4]'
@@ -230,7 +254,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'jira1' && (
             <div className="space-y-3">
               <div>
-                <label className="block text-[#a6adc8] font-medium mb-1">Nombre / Etiqueta personalizada:</label>
+                <label className="block text-[#a6adc8] font-medium mb-1">Nombre / Etiqueta personalizada (Jira 1):</label>
                 <input
                   type="text"
                   value={form.jira1Name}
@@ -241,12 +265,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#a6adc8] font-medium mb-1">URL del sitio Jira:</label>
+                <label className="block text-[#a6adc8] font-medium mb-1">URL del sitio Jira 1:</label>
                 <input
                   type="text"
                   value={form.jira1Site}
                   onChange={(e) => setForm({ ...form, jira1Site: e.target.value })}
-                  placeholder="https://tu-empresa.atlassian.net"
+                  placeholder="https://comarb.atlassian.net"
                   className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
                 />
               </div>
@@ -274,7 +298,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#a6adc8] font-medium mb-1">Color de bloques:</label>
+                <label className="block text-[#a6adc8] font-medium mb-1">Color de bloques ({form.jira1Name || 'Jira 1'}):</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -297,7 +321,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado:</label>
+                <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado ({form.jira1Name || 'Jira 1'} →):</label>
                 <input
                   type="text"
                   value={form.jira1ClockifyProjectId}
@@ -311,9 +335,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleTestJira(1)}
-                  className="px-3 py-1.5 bg-[#42a5f5]/20 hover:bg-[#42a5f5]/30 border border-[#42a5f5]/50 text-[#42a5f5] rounded font-semibold"
+                  className="px-3 py-1.5 bg-[#42a5f5]/20 hover:bg-[#42a5f5]/30 border border-[#42a5f5]/50 text-[#42a5f5] rounded font-semibold transition"
                 >
-                  Probar Conexión
+                  Probar Conexión Jira 1 ({form.jira1Name || 'Jira 1'})
                 </button>
               </div>
             </div>
@@ -329,13 +353,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => setForm({ ...form, jira2Enabled: e.target.checked })}
                   className="text-[#26a69a]"
                 />
-                <span className="font-bold text-[#cdd6f4]">Habilitar segunda instancia de Jira</span>
+                <span className="font-bold text-[#cdd6f4]">Habilitar segunda instancia de Jira (Jira 2)</span>
               </label>
 
               {form.jira2Enabled && (
                 <>
                   <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">Nombre / Etiqueta personalizada:</label>
+                    <label className="block text-[#a6adc8] font-medium mb-1">Nombre / Etiqueta personalizada (Jira 2):</label>
                     <input
                       type="text"
                       value={form.jira2Name}
@@ -379,7 +403,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">Color de bloques:</label>
+                    <label className="block text-[#a6adc8] font-medium mb-1">Color de bloques ({form.jira2Name || 'Jira 2'}):</label>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -402,7 +426,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado:</label>
+                    <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado ({form.jira2Name || 'Jira 2'} →):</label>
                     <input
                       type="text"
                       value={form.jira2ClockifyProjectId}
@@ -416,9 +440,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleTestJira(2)}
-                      className="px-3 py-1.5 bg-[#26a69a]/20 hover:bg-[#26a69a]/30 border border-[#26a69a]/50 text-[#26a69a] rounded font-semibold"
+                      className="px-3 py-1.5 bg-[#26a69a]/20 hover:bg-[#26a69a]/30 border border-[#26a69a]/50 text-[#26a69a] rounded font-semibold transition"
                     >
-                      Probar Conexión Jira 2
+                      Probar Conexión Jira 2 ({form.jira2Name || 'Jira 2'})
                     </button>
                   </div>
                 </>
@@ -467,7 +491,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleTestClockify}
-                  className="px-3 py-1.5 bg-[#66bb6a]/20 hover:bg-[#66bb6a]/30 border border-[#66bb6a]/50 text-[#66bb6a] rounded font-semibold"
+                  className="px-3 py-1.5 bg-[#66bb6a]/20 hover:bg-[#66bb6a]/30 border border-[#66bb6a]/50 text-[#66bb6a] rounded font-semibold transition"
                 >
                   Probar Conexión Clockify
                 </button>
@@ -521,14 +545,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">ID de Calendarios (separados por coma):</label>
+                    <label className="block text-[#a6adc8] font-medium mb-1">ID de Calendarios (hasta 3, separados por coma):</label>
                     <input
                       type="text"
                       value={form.googleCalendarIds}
                       onChange={(e) => setForm({ ...form, googleCalendarIds: e.target.value })}
-                      placeholder="tu.usuario@peperina.io"
+                      placeholder="ej. tu.usuario@peperina.io, personal@gmail.com"
                       className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
                     />
+                  </div>
+
+                  {/* Calendar Colors */}
+                  <div className="space-y-2 pt-1">
+                    <label className="block text-[#a6adc8] font-medium">Colores de Calendarios:</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[0, 1, 2].map((idx) => (
+                        <div key={idx} className="flex items-center gap-2 bg-[#11111b] p-2 rounded border border-[#313244]">
+                          <input
+                            type="color"
+                            value={calColors[idx] || '#e74c3c'}
+                            onChange={(e) => updateCalColor(idx, e.target.value)}
+                            className="w-6 h-6 rounded border border-[#313244] cursor-pointer bg-transparent"
+                          />
+                          <span className="text-[11px] text-[#cdd6f4] font-medium">Cal {idx + 1}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={handleTestGoogle}
+                      className="px-3 py-1.5 bg-[#f38ba8]/20 hover:bg-[#f38ba8]/30 border border-[#f38ba8]/50 text-[#f38ba8] rounded font-semibold transition"
+                    >
+                      Probar Conexión Google Calendar
+                    </button>
                   </div>
                 </>
               )}

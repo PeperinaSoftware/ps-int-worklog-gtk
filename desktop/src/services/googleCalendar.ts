@@ -38,6 +38,42 @@ export async function refreshGoogleToken(
   return null;
 }
 
+export async function testGoogleCalendar(
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string,
+  calendarIdsStr: string
+): Promise<{ ok: boolean; msg: string }> {
+  if (!clientId || !clientSecret || !refreshToken) {
+    return { ok: false, msg: 'Faltan credenciales (Client ID, Secret o Refresh Token).' };
+  }
+
+  const token = await refreshGoogleToken(clientId, clientSecret, refreshToken);
+  if (!token) {
+    return { ok: false, msg: 'Error autenticando con Google OAuth. Revisá Client ID, Secret o Refresh Token.' };
+  }
+
+  const calIds = (calendarIdsStr || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+
+  if (calIds.length > 0) {
+    const testId = calIds[0];
+    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(testId)}/events?maxResults=1`;
+    const res = await request(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      return { ok: true, msg: `✓ Conexión exitosa con Google Calendar (${testId}).` };
+    } else {
+      return { ok: false, msg: `Token OAuth válido, pero error al acceder al calendario ${testId}: HTTP ${res.status}` };
+    }
+  }
+
+  return { ok: true, msg: '✓ Token OAuth de Google validado exitosamente.' };
+}
+
 export async function fetchGoogleCalendarEvents(
   calendarIdsStr: string,
   colorsStr: string,

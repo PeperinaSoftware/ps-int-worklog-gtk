@@ -1,6 +1,22 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct HttpRequestOptions {
+    pub method: String,
+    pub url: String,
+    pub headers: Option<HashMap<String, String>>,
+    pub body: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub text: String,
+    pub ok: bool,
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -192,6 +208,45 @@ fn save_config(config: AppConfig) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+async fn http_request(options: HttpRequestOptions) -> Result<HttpResponse, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let method = match options.method.to_uppercase().as_str() {
+        "POST" => reqwest::Method::POST,
+        "PUT" => reqwest::Method::PUT,
+        "DELETE" => reqwest::Method::DELETE,
+        "PATCH" => reqwest::Method::PATCH,
+        _ => reqwest::Method::GET,
+    };
+
+    let mut req = client.request(method, &options.url);
+
+    if let Some(headers) = options.headers {
+        for (k, v) in headers {
+            req = req.header(&k, &v);
+        }
+    }
+
+    if let Some(body) = options.body {
+        req = req.body(body);
+    }
+
+    let res = req.send().await.map_err(|e| e.to_string())?;
+    let status = res.status().as_u16();
+    let ok = res.status().is_success();
+    let text = res.text().await.map_err(|e| e.to_string())?;
+
+    Ok(HttpResponse {
+        status,
+        text,
+        ok,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -199,7 +254,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![load_config, save_config])
+        .invoke_handler(tauri::generate_handler![load_config, save_config, http_request])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

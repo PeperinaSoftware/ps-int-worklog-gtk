@@ -1,18 +1,18 @@
-// Universal HTTP client wrapper for Tauri and Web runtime
-let tauriFetch: any = null;
+// Universal HTTP client wrapper using native Rust backend (reqwest) or Web fetch
+let tauriCore: any = null;
 
-async function getFetch() {
-  if (tauriFetch) return tauriFetch;
+async function getTauriCore() {
+  if (tauriCore) return tauriCore;
   try {
-    const httpPlugin = await import('@tauri-apps/plugin-http');
-    if (httpPlugin && typeof httpPlugin.fetch === 'function') {
-      tauriFetch = httpPlugin.fetch;
-      return tauriFetch;
+    const core = await import('@tauri-apps/api/core');
+    if (core && typeof core.invoke === 'function') {
+      tauriCore = core;
+      return tauriCore;
     }
-  } catch (e) {
-    // Fallback to window.fetch
+  } catch {
+    // Not in Tauri runtime
   }
-  return window.fetch.bind(window);
+  return null;
 }
 
 export async function request(
@@ -23,9 +23,40 @@ export async function request(
     body?: string;
   } = {}
 ): Promise<{ status: number; text: string; json: any; ok: boolean }> {
-  const customFetch = await getFetch();
+  // 1. Try native Rust HTTP invocation (zero CORS, zero webview restrictions)
+  const core = await getTauriCore();
+  if (core) {
+    try {
+      const res: any = await core.invoke('http_request', {
+        options: {
+          method: options.method || 'GET',
+          url,
+          headers: options.headers || null,
+          body: options.body || null,
+        },
+      });
+
+      let json = null;
+      try {
+        json = JSON.parse(res.text);
+      } catch {
+        // not json
+      }
+
+      return {
+        status: res.status,
+        text: res.text,
+        json,
+        ok: res.ok,
+      };
+    } catch (err: any) {
+      console.warn('Native http_request error, falling back:', err);
+    }
+  }
+
+  // 2. Web runtime fallback
   try {
-    const res = await customFetch(url, {
+    const res = await fetch(url, {
       method: options.method || 'GET',
       headers: options.headers || {},
       body: options.body,

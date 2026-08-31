@@ -265,6 +265,11 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 <span className="text-xs text-[#a6adc8]">
                   {d.getDate()}/{d.getMonth() + 1}
                 </span>
+                {isToday && (
+                  <span className="bg-[#89b4fa] text-[#11111b] text-[9px] font-bold px-1.5 py-0.2 rounded-full">
+                    Hoy
+                  </span>
+                )}
               </div>
 
               {/* Goal diff indicator */}
