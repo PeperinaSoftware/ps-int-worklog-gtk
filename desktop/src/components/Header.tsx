@@ -196,7 +196,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onSyncJiraToClockify}
             disabled={loading}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-[#a6e3a1]/20 hover:bg-[#a6e3a1]/30 border border-[#a6e3a1]/50 text-[#a6e3a1] rounded-lg transition"
-            title="Copiar worklogs de Jira hacia Clockify evitando duplicados"
+            title="Copia worklogs de Jira a Clockify (proyecto mapeado por instancia). Nunca duplica existentes."
           >
             <Send size={13} />
             Jira → Clockify

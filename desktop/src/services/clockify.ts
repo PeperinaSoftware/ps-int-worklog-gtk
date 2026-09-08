@@ -117,30 +117,73 @@ export async function fetchWeekEntries(
   return { ok: true, entries };
 }
 
+/**
+ * Extract a Jira issue key from free text.
+ * Matches: PS-221, [PS-221], [PS-221]:, PS-221:, "[PS-221]: summary", etc.
+ */
+export function extractIssueKey(text: string): string | null {
+  if (!text) return null;
+  const m = text.trim().match(/\[?\s*([A-Za-z][A-Za-z0-9_]+-\d+)\s*\]?/);
+  return m ? m[1].toUpperCase() : null;
+}
+
+function rangesOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  // Half-open: touching edges (aEnd === bStart) do NOT count as overlap
+  return aStart < bEnd && bStart < aEnd;
+}
+
+/**
+ * Sync Jira worklogs → Clockify for ONE mapped project.
+ *
+ * Dedup (anti-duplicado fuerte):
+ * - Detecta el mismo ticket aunque Clockify lo tenga como `[PS-221]:` (plugin)
+ *   y nosotros lo creemos como `PS-221:` o `[PS-221]: summary`.
+ * - Compara contra TODAS las entradas de la semana (cualquier proyecto),
+ *   para no volver a crear si el plugin de Clockify en Jira ya lo cargó.
+ * - Solo omite si hay solapamiento real de horario.
+ */
 export async function syncFromJira(
   apiKey: string,
   workspaceId: string,
   existingEntries: ClockifyEntry[],
   jiraWorklogs: WorklogEntry[],
-  defaultProjectId: string,
+  targetProjectId: string,
   billable: boolean = true
-): Promise<{ created: number; skipped: number; failed: number }> {
+): Promise<{ created: number; skipped: number; failed: number; errors: string[] }> {
   let created = 0;
   let skipped = 0;
   let failed = 0;
+  const errors: string[] = [];
+
+  if (!jiraWorklogs.length) {
+    return { created: 0, skipped: 0, failed: 0, errors: [] };
+  }
+
+  const targetProject = (targetProjectId || '').trim();
+  // Working copy so same-batch creates also block later duplicates
+  const known = [...existingEntries];
 
   for (const wl of jiraWorklogs) {
+    const issueKey = (wl.issueKey || '').trim().toUpperCase();
+    if (!issueKey) {
+      skipped++;
+      continue;
+    }
+
+    // Prefer plugin-compatible format: [PS-221]: Summary
     const targetDesc = wl.issueSummary
-      ? `${wl.issueKey}: ${wl.issueSummary}`
-      : wl.issueKey;
+      ? `[${issueKey}]: ${wl.issueSummary}`
+      : `[${issueKey}]`;
 
-    const wStart = wl.started;
+    const jStart = wl.started;
+    const jEnd = wl.started + Math.max(60, wl.durationSec) * 1000;
 
-    const exists = existingEntries.some((e) => {
-      const matchDesc = (e.description || '').toLowerCase() === targetDesc.toLowerCase() ||
-                        (e.description || '').toLowerCase().startsWith(wl.issueKey.toLowerCase());
-      const matchTime = Math.abs(e.started - wStart) < 90 * 1000;
-      return matchDesc && matchTime;
+    const exists = known.some((e) => {
+      const eKey = extractIssueKey(e.description || '');
+      if (!eKey || eKey !== issueKey) return false;
+      const cStart = e.started;
+      const cEnd = e.started + Math.max(60, e.durationSec) * 1000;
+      return rangesOverlap(jStart, jEnd, cStart, cEnd);
     });
 
     if (exists) {
@@ -148,25 +191,35 @@ export async function syncFromJira(
       continue;
     }
 
-    const sDate = new Date(wStart);
-    const eDate = new Date(wStart + wl.durationSec * 1000);
-
     const res = await createEntry(
       apiKey,
       workspaceId,
-      sDate,
-      eDate,
+      new Date(jStart),
+      new Date(jEnd),
       targetDesc,
-      defaultProjectId,
+      targetProject,
       [],
       billable
     );
 
-    if (res.ok) created++;
-    else failed++;
+    if (res.ok) {
+      created++;
+      known.push({
+        id: `pending-${created}`,
+        description: targetDesc,
+        projectId: targetProject,
+        tagIds: [],
+        billable,
+        started: jStart,
+        durationSec: Math.max(60, wl.durationSec),
+      });
+    } else {
+      failed++;
+      errors.push(`${issueKey}: ${res.error || 'create failed'}`);
+    }
   }
 
-  return { created, skipped, failed };
+  return { created, skipped, failed, errors };
 }
 
 export async function createEntry(

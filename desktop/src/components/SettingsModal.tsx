@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { AppConfig } from '../types';
+import { AppConfig, ClockifyProject } from '../types';
 import { getMyself, testJiraConnection } from '../services/jira';
-import { getUser } from '../services/clockify';
+import { getUser, getProjects } from '../services/clockify';
 import { testGoogleCalendar, listGoogleCalendars, GoogleCalendarItem } from '../services/googleCalendar';
 import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck, RefreshCw } from 'lucide-react';
 
@@ -10,6 +10,7 @@ interface SettingsModalProps {
   onClose: () => void;
   config: AppConfig;
   onSave: (newConfig: AppConfig) => Promise<void>;
+  projects?: ClockifyProject[];
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -17,15 +18,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   config,
   onSave,
+  projects: projectsProp = [],
 }) => {
-  if (!isOpen) return null;
-
   const [activeTab, setActiveTab] = useState<'general' | 'jira1' | 'jira2' | 'clockify' | 'google'>('general');
   const [form, setForm] = useState<AppConfig>({ ...config });
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<{ msg: string; ok: boolean } | null>(null);
   const [detectedCalendars, setDetectedCalendars] = useState<GoogleCalendarItem[]>([]);
   const [loadingCalList, setLoadingCalList] = useState<boolean>(false);
+  const [clockifyProjects, setClockifyProjects] = useState<ClockifyProject[]>(projectsProp);
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm({ ...config });
+      setTestResult(null);
+      setClockifyProjects(projectsProp);
+    }
+  }, [isOpen, config, projectsProp]);
+
+  // Load Clockify projects for dropdowns when credentials are present
+  useEffect(() => {
+    if (!isOpen) return;
+    const load = async () => {
+      if (!form.clockifyApiKey) return;
+      let ws = form.clockifyWorkspaceId;
+      if (!ws) {
+        const u = await getUser(form.clockifyApiKey);
+        if (u.ok && u.defaultWorkspace) ws = u.defaultWorkspace;
+      }
+      if (!ws) return;
+      const res = await getProjects(form.clockifyApiKey, ws);
+      if (res.ok) setClockifyProjects(res.projects);
+    };
+    load();
+  }, [isOpen, form.clockifyApiKey, form.clockifyWorkspaceId]);
+
+  if (!isOpen) return null;
 
   const colorsPalette = [
     '#42a5f5', '#26a69a', '#ab47bc', '#ec407a', '#ef5350',
@@ -409,14 +437,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado ({form.jira1Name || 'Jira 1'} →):</label>
-                <input
-                  type="text"
+                <label className="block text-[#a6adc8] font-medium mb-1">
+                  Proyecto Clockify destino (sync {form.jira1Name || 'Jira 1'} → Clockify):
+                </label>
+                <select
                   value={form.jira1ClockifyProjectId}
                   onChange={(e) => setForm({ ...form, jira1ClockifyProjectId: e.target.value })}
-                  placeholder="ID opcional para sync Jira → Clockify"
                   className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
-                />
+                >
+                  <option value="">— Sin mapear (no se sincroniza) —</option>
+                  {clockifyProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-[#6c7086] mt-1">
+                  Obligatorio para que el botón «Jira → Clockify» copie los worklogs de esta instancia.
+                </p>
               </div>
 
               <div className="pt-2">
@@ -550,14 +588,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">ID Proyecto Clockify asociado ({form.jira2Name || 'Jira 2'} →):</label>
-                    <input
-                      type="text"
+                    <label className="block text-[#a6adc8] font-medium mb-1">
+                      Proyecto Clockify destino (sync {form.jira2Name || 'Jira 2'} → Clockify):
+                    </label>
+                    <select
                       value={form.jira2ClockifyProjectId}
                       onChange={(e) => setForm({ ...form, jira2ClockifyProjectId: e.target.value })}
-                      placeholder="ID opcional para sync Jira 2 → Clockify"
                       className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
-                    />
+                    >
+                      <option value="">— Sin mapear (no se sincroniza) —</option>
+                      {clockifyProjects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[#6c7086] mt-1">
+                      Obligatorio para que el botón «Jira → Clockify» copie los worklogs de esta instancia.
+                    </p>
                   </div>
 
                   <div className="pt-2">

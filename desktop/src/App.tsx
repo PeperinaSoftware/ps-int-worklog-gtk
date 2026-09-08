@@ -412,24 +412,119 @@ export function App() {
     await syncAll();
   };
 
-  // Jira → Clockify bulk sync
+  // Jira → Clockify bulk sync (per-instance mapped Clockify project, no duplicates)
   const handleSyncJiraToClockify = async () => {
-    if (!config.clockifyApiKey || !config.clockifyWorkspaceId) return;
-    setLoading(true);
-    setSyncStatus('Sincronizando Jira → Clockify...');
-    try {
-      const res = await syncFromJira(
-        config.clockifyApiKey,
-        config.clockifyWorkspaceId,
-        clockifyEntries,
-        jiraWorklogs,
-        config.clockifyDefaultProjectId,
-        config.clockifyBillableDefault !== false
+    if (!config.clockifyApiKey || !config.clockifyWorkspaceId) {
+      setSyncStatus('Configurá Clockify (API key + workspace) antes de sincronizar.');
+      return;
+    }
+
+    const j1 = jiraWorklogs.filter((w) => w.instance === 1);
+    const j2 = jiraWorklogs.filter((w) => w.instance === 2);
+    const proj1 = (config.jira1ClockifyProjectId || '').trim();
+    const proj2 = (config.jira2ClockifyProjectId || '').trim();
+    const billable = config.clockifyBillableDefault !== false;
+
+    if (j1.length > 0 && !proj1 && j2.length > 0 && !proj2) {
+      setSyncStatus(
+        'Sync cancelado: mapeá un proyecto Clockify en Ajustes → Jira 1 / Jira 2 (ID Proyecto Clockify asociado).'
       );
-      setSyncStatus(`Sync Jira→Clockify: ${res.created} creados, ${res.skipped} existentes.`);
+      return;
+    }
+    if (j1.length > 0 && !proj1 && j2.length === 0) {
+      setSyncStatus(
+        `Sync cancelado: mapeá un proyecto Clockify para ${config.jira1Name || 'Jira 1'} en Ajustes.`
+      );
+      return;
+    }
+    if (j2.length > 0 && !proj2 && j1.length === 0) {
+      setSyncStatus(
+        `Sync cancelado: mapeá un proyecto Clockify para ${config.jira2Name || 'Jira 2'} en Ajustes.`
+      );
+      return;
+    }
+
+    setLoading(true);
+    setSyncStatus('Sincronizando Jira → Clockify (sin duplicar)...');
+
+    try {
+      let created = 0;
+      let skipped = 0;
+      let failed = 0;
+      const errorBits: string[] = [];
+
+      // Refresh Clockify entries first so dedup uses the latest data
+      const projectsMap: Record<string, ClockifyProject> = {};
+      projects.forEach((p) => (projectsMap[p.id] = p));
+      let freshClockify = clockifyEntries;
+      if (config.clockifyUserId) {
+        const fresh = await fetchWeekEntries(
+          config.clockifyApiKey,
+          config.clockifyWorkspaceId,
+          config.clockifyUserId,
+          weekStart,
+          projectsMap
+        );
+        if (fresh.ok) {
+          freshClockify = fresh.entries;
+          setClockifyEntries(fresh.entries);
+        }
+      }
+
+      if (j1.length > 0 && proj1) {
+        const r1 = await syncFromJira(
+          config.clockifyApiKey,
+          config.clockifyWorkspaceId,
+          freshClockify,
+          j1,
+          proj1,
+          billable
+        );
+        created += r1.created;
+        skipped += r1.skipped;
+        failed += r1.failed;
+        if (r1.errors.length) errorBits.push(...r1.errors.slice(0, 2));
+        // Include newly created in fresh list for jira2 pass if same project
+        if (r1.created > 0) {
+          const again = await fetchWeekEntries(
+            config.clockifyApiKey,
+            config.clockifyWorkspaceId,
+            config.clockifyUserId,
+            weekStart,
+            projectsMap
+          );
+          if (again.ok) freshClockify = again.entries;
+        }
+      } else if (j1.length > 0 && !proj1) {
+        skipped += j1.length;
+        errorBits.push(`${config.jira1Name || 'Jira 1'}: sin proyecto Clockify mapeado`);
+      }
+
+      if (j2.length > 0 && proj2) {
+        const r2 = await syncFromJira(
+          config.clockifyApiKey,
+          config.clockifyWorkspaceId,
+          freshClockify,
+          j2,
+          proj2,
+          billable
+        );
+        created += r2.created;
+        skipped += r2.skipped;
+        failed += r2.failed;
+        if (r2.errors.length) errorBits.push(...r2.errors.slice(0, 2));
+      } else if (j2.length > 0 && !proj2) {
+        skipped += j2.length;
+        errorBits.push(`${config.jira2Name || 'Jira 2'}: sin proyecto Clockify mapeado`);
+      }
+
+      const extra = errorBits.length ? ` · ${errorBits.join(' | ')}` : '';
+      setSyncStatus(
+        `Sync Jira→Clockify: ${created} creados, ${skipped} ya existían/omitidos, ${failed} fallaron.${extra}`
+      );
       await syncAll();
     } catch (e: any) {
-      setSyncStatus(`Error: ${e.message}`);
+      setSyncStatus(`Error sync: ${e.message || e}`);
       setLoading(false);
     }
   };
@@ -665,6 +760,7 @@ export function App() {
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
         config={config}
+        projects={projects}
         onSave={async (newCfg) => {
           setConfig(newCfg);
           await saveAppConfig(newCfg);
