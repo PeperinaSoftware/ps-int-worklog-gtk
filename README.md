@@ -54,30 +54,33 @@ Los binarios precompilados están disponibles para descarga en la pestaña de **
 
 El proyecto cuenta con un flujo automatizado en **GitHub Actions** (`.github/workflows/release.yml`) que compila en paralelo para **Windows**, **Linux** y **macOS**, publicando los instaladores directamente en la pestaña **Releases**.
 
-### ¿Cómo publicar una nueva versión?
+### ¿Cómo publicar una nueva versión? (cualquier persona del equipo)
 
-1. **Sincronizar el número de versión (Importante):**
-   Asegúrate de que la versión en `desktop/package.json` y `desktop/src-tauri/tauri.conf.json` coincida con la que vas a publicar (ejemplo: `"version": "1.1.0"`).
+Desde la carpeta `desktop/` del repo:
 
-2. **Haz tus cambios y súbelos a tu rama de trabajo:**
-   ```bash
-   git add .
-   git commit -m "feat: descripción de los cambios"
-   git push origin feature/tauri-desktop
-   ```
+```bash
+cd desktop
+./bump-version.sh
+```
 
-3. **Crea y sube el Tag con el mismo número de versión (ejemplo `v1.1.0`):**
-   ```bash
-   git tag v1.1.0
-   git push origin v1.1.0
-   ```
+El script:
+1. **Consulta el último tag en GitHub** (`origin`) y sugiere el siguiente (ej. si el último es `v1.0.5` → propone `1.0.6`).
+2. Te pide el **mensaje de commit** (o Enter para el default).
+3. Te pide confirmar con **`y`**.
+4. Actualiza la versión en todos los archivos, hace commit, push de la rama, crea el tag `vX.Y.Z` y lo sube → **dispara el Release** en GitHub Actions.
 
-4. **¡Listo!** GitHub Actions detectará el tag automáticamente y en ~5 minutos generará y adjuntará todos los instaladores en [Releases de GitHub](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases):
-   - **Windows:** `.exe` (instalador directo) y `.msi`
-   - **Linux:** `.AppImage` (universal sin dependencias), `.deb` (Ubuntu/Debian) y `.rpm` (Fedora/RedHat)
-   - **macOS:** `.dmg` (Universal para Intel y Apple Silicon M1/M2/M3)
+Atajos:
+```bash
+./bump-version.sh 1.0.6
+./bump-version.sh 1.0.6 "feat(desktop): descripción corta del cambio"
+```
 
-> **Nota:** Los `git push` normales a la rama **no** compilan ni crean releases, evitando consumir minutos innecesarios. Solo se dispara el proceso al pushear un tag (`v*`) o mediante el botón manual **"Run workflow"** en la pestaña *Actions* de GitHub.
+En ~5–10 min el Release aparece como **Worklog Calendar vX.Y.Z** en
+[Releases](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases)
+con instaladores para Windows, Linux y macOS.
+
+> No hace falta acordarse de editar `package.json` / `tauri.conf.json` a mano:
+> el script los deja alineados con el tag para que el nombre del Release no quede en `v1.0.0` por error.
 
 ---
 

@@ -35,6 +35,7 @@ import { ClockifyModal } from './components/ClockifyModal';
 import { BottomPanel } from './components/BottomPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { WeeklyTotalsTooltip } from './components/WeeklyTotalsTooltip';
+import { APP_VERSION } from './version';
 
 export function App() {
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
@@ -643,7 +644,7 @@ export function App() {
       {/* Footer Status Bar with Quick Links & Weekly Breakdown Tooltip */}
       <footer className="relative flex items-center justify-between px-4 py-1.5 bg-[#181825] border-t border-[#313244] text-[11px] text-[#a6adc8]">
         <div className="flex items-center gap-3 truncate">
-          <span className="text-[#6c7086]">Worklog Calendar v1.0.0</span>
+          <span className="text-[#6c7086]">Worklog Calendar v{APP_VERSION}</span>
           <span className="text-[#313244]">|</span>
 
           {/* Quick External Links */}

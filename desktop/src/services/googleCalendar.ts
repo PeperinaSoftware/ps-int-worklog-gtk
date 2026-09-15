@@ -1,8 +1,160 @@
-import { request } from './http';
+import { request, openExternalUrl } from './http';
 import { GoogleEvent } from '../types';
+
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
 
 let cachedAccessToken: string | null = null;
 let tokenExpiresAt: number = 0;
+
+function formBody(obj: Record<string, string>): string {
+  return Object.entries(obj)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+}
+
+export interface DeviceAuthStart {
+  ok: boolean;
+  deviceCode?: string;
+  userCode?: string;
+  verificationUrl?: string;
+  intervalSec?: number;
+  expiresInSec?: number;
+  error?: string;
+}
+
+export interface DeviceAuthPoll {
+  ok: boolean;
+  pending?: boolean;
+  refreshToken?: string;
+  accessToken?: string;
+  error?: string;
+  slowDown?: boolean;
+}
+
+/** Step 1: request a device code (Google OAuth "TV / Limited Input"). */
+export async function startGoogleDeviceAuth(
+  clientId: string
+): Promise<DeviceAuthStart> {
+  const id = (clientId || '').trim();
+  if (!id) return { ok: false, error: 'Completá el Client ID primero.' };
+
+  const res = await request('https://oauth2.googleapis.com/device/code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: formBody({ client_id: id, scope: CALENDAR_SCOPE }),
+  });
+
+  if (!res.ok || !res.json) {
+    return {
+      ok: false,
+      error: `Error solicitando código (HTTP ${res.status}): ${(res.text || '').slice(0, 200)}`,
+    };
+  }
+
+  const d = res.json;
+  return {
+    ok: true,
+    deviceCode: d.device_code || '',
+    userCode: d.user_code || '',
+    verificationUrl:
+      d.verification_url || d.verification_uri || 'https://www.google.com/device',
+    intervalSec: Math.max(2, Number(d.interval) || 5),
+    expiresInSec: Number(d.expires_in) || 600,
+  };
+}
+
+/** Step 2: poll until the user approves in the browser. */
+export async function pollGoogleDeviceAuth(
+  clientId: string,
+  clientSecret: string,
+  deviceCode: string
+): Promise<DeviceAuthPoll> {
+  const res = await request('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: formBody({
+      client_id: clientId.trim(),
+      client_secret: clientSecret.trim(),
+      device_code: deviceCode,
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+    }),
+  });
+
+  const d = res.json || {};
+  if (res.ok && d.refresh_token) {
+    return {
+      ok: true,
+      refreshToken: d.refresh_token,
+      accessToken: d.access_token,
+    };
+  }
+  // Sometimes Google returns access_token without refresh_token on re-auth;
+  // treat that as incomplete for our config (we need refresh).
+  if (res.ok && d.access_token && !d.refresh_token) {
+    return {
+      ok: false,
+      error:
+        'Google no devolvió refresh_token. Revocá el acceso de la app en tu cuenta Google y volvé a conectar.',
+    };
+  }
+
+  const err = d.error || '';
+  if (err === 'authorization_pending') return { ok: false, pending: true };
+  if (err === 'slow_down') return { ok: false, pending: true, slowDown: true };
+  if (err === 'access_denied') return { ok: false, error: 'Acceso denegado en Google.' };
+  if (err === 'expired_token') return { ok: false, error: 'El código expiró. Volvé a intentar.' };
+
+  return {
+    ok: false,
+    error: `Error autorizando (HTTP ${res.status}): ${(err || res.text || '').slice(0, 160)}`,
+  };
+}
+
+/** Full interactive connect: open browser, poll, return refresh token. */
+export async function connectGoogleCalendarDeviceFlow(
+  clientId: string,
+  clientSecret: string,
+  onStatus?: (msg: string) => void
+): Promise<{ ok: boolean; refreshToken?: string; error?: string }> {
+  if (!clientId.trim() || !clientSecret.trim()) {
+    return { ok: false, error: 'Completá Client ID y Client Secret primero.' };
+  }
+
+  onStatus?.('Solicitando código de dispositivo…');
+  const start = await startGoogleDeviceAuth(clientId);
+  if (!start.ok || !start.deviceCode || !start.userCode) {
+    return { ok: false, error: start.error || 'No se pudo iniciar OAuth.' };
+  }
+
+  const url = start.verificationUrl || 'https://www.google.com/device';
+  onStatus?.(
+    `Abrí Google e ingresá el código «${start.userCode}». Esperando aprobación…`
+  );
+  try {
+    await openExternalUrl(url);
+  } catch {
+    // still show code even if browser open fails
+  }
+
+  const expiresAt = Date.now() + (start.expiresInSec || 600) * 1000;
+  let intervalMs = (start.intervalSec || 5) * 1000;
+
+  while (Date.now() < expiresAt) {
+    await new Promise((r) => setTimeout(r, intervalMs));
+    const poll = await pollGoogleDeviceAuth(clientId, clientSecret, start.deviceCode);
+    if (poll.ok && poll.refreshToken) {
+      onStatus?.('¡Listo! Google Calendar autorizado.');
+      return { ok: true, refreshToken: poll.refreshToken };
+    }
+    if (poll.pending) {
+      if (poll.slowDown) intervalMs += 2000;
+      continue;
+    }
+    return { ok: false, error: poll.error || 'Autorización fallida.' };
+  }
+
+  return { ok: false, error: 'El código expiró. Volvé a intentar.' };
+}
 
 export async function refreshGoogleToken(
   clientId: string,

@@ -1,6 +1,6 @@
 [package]
 name = "worklog-calendar"
-version = "1.0.0"
+version = "1.0.5"
 description = "Jira and Clockify Worklog Calendar Desktop"
 authors = ["Alejandro Villalba", "Lucas Paninka"]
 edition = "2021"

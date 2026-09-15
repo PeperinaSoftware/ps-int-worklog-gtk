@@ -48,26 +48,18 @@ O desde el menú de aplicaciones de tu escritorio buscando **"Worklog Calendar"*
 
 El proyecto cuenta con un workflow automatizado en **GitHub Actions** (`.github/workflows/release.yml`) que compila en paralelo para **Windows**, **Linux** y **macOS**, publicando los instaladores listos en [Releases de GitHub](https://github.com/PeperinaSoftware/ps-int-worklog-gtk/releases).
 
-### Pasos para publicar una nueva versión:
+### Publicar una nueva versión (cualquier persona del equipo)
 
-1. **Sincronizar versión (1 a 1):**
-   Actualizar `"version": "X.Y.Z"` en `desktop/package.json` y `desktop/src-tauri/tauri.conf.json` para que coincida exactamente con el tag a crear.
+```bash
+cd desktop
+./bump-version.sh
+```
 
-2. **Guardar y pushear cambios a la rama:**
-   ```bash
-   git add .
-   git commit -m "feat: mejoras aplicadas"
-   git push origin feature/tauri-desktop
-   ```
+- Lee el **último tag en GitHub** y sugiere el siguiente número.
+- Pide mensaje de commit + confirmación `y`.
+- Hace bump + commit + push + tag `vX.Y.Z` (dispara el Release en Actions).
 
-3. **Crear y pushear el Tag de versión (ejemplo `v1.1.0`):**
-   ```bash
-   git tag v1.1.0
-   git push origin v1.1.0
-   ```
-
-4. **Descargar y probar:**
-   En ~5 minutos el release estará publicado con todos los paquetes (`.exe`, `.msi`, `.AppImage`, `.deb`, `.rpm`, `.dmg`).
+Atajos: `./bump-version.sh 1.0.6` · `./bump-version.sh 1.0.6 "feat: …"`
 
 ---
 
@@ -129,4 +121,5 @@ cd desktop
 npm install
 npm run tauri build
 ```
-Generará el instalador `Worklog Calendar_1.0.0_x64_en-US.msi` o `.exe` para instalación en 2 clics.
+Generará instaladores con el número de versión de `tauri.conf.json`
+(ej. `Worklog Calendar_1.0.5_x64-setup.exe`).

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { AppConfig, ClockifyProject } from '../types';
 import { getMyself, testJiraConnection } from '../services/jira';
 import { getUser, getProjects } from '../services/clockify';
-import { testGoogleCalendar, listGoogleCalendars, GoogleCalendarItem } from '../services/googleCalendar';
-import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck, RefreshCw } from 'lucide-react';
+import { testGoogleCalendar, listGoogleCalendars, GoogleCalendarItem, connectGoogleCalendarDeviceFlow } from '../services/googleCalendar';
+import { X, Check, Save, Key, Globe, Sparkles, Calendar as CalendarIcon, ShieldCheck, RefreshCw, Link2 } from 'lucide-react';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -26,6 +26,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [testResult, setTestResult] = useState<{ msg: string; ok: boolean } | null>(null);
   const [detectedCalendars, setDetectedCalendars] = useState<GoogleCalendarItem[]>([]);
   const [loadingCalList, setLoadingCalList] = useState<boolean>(false);
+  const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const [googleAuthStatus, setGoogleAuthStatus] = useState<string>('');
   const [clockifyProjects, setClockifyProjects] = useState<ClockifyProject[]>(projectsProp);
 
   useEffect(() => {
@@ -107,6 +109,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTestResult({ msg: res.msg, ok: res.ok });
     if (res.calendars && res.calendars.length > 0) {
       setDetectedCalendars(res.calendars);
+    }
+  };
+
+  const handleConnectGoogle = async () => {
+    setTestResult(null);
+    setConnectingGoogle(true);
+    setGoogleAuthStatus('Iniciando autorización…');
+    try {
+      const res = await connectGoogleCalendarDeviceFlow(
+        form.googleClientId,
+        form.googleClientSecret,
+        (msg) => setGoogleAuthStatus(msg)
+      );
+      if (res.ok && res.refreshToken) {
+        setForm((prev) => ({ ...prev, googleRefreshToken: res.refreshToken! }));
+        setGoogleAuthStatus('¡Autorizado! Refresh token guardado. Detectando calendarios…');
+        setTestResult({
+          msg: '✓ Google autorizado. El refresh token se completó solo. Guardá Ajustes para persistirlo.',
+          ok: true,
+        });
+        // Auto-detect calendars with the new token
+        setLoadingCalList(true);
+        const list = await listGoogleCalendars(
+          form.googleClientId,
+          form.googleClientSecret,
+          res.refreshToken
+        );
+        setLoadingCalList(false);
+        if (list.ok && list.calendars.length > 0) {
+          setDetectedCalendars(list.calendars);
+          const primary = list.calendars.find((c) => c.primary) || list.calendars[0];
+          setForm((prev) => ({
+            ...prev,
+            googleRefreshToken: res.refreshToken!,
+            googleCalendarIds: prev.googleCalendarIds?.trim()
+              ? prev.googleCalendarIds
+              : `${primary.id},,`,
+          }));
+          setGoogleAuthStatus(
+            `Listo. ${list.calendars.length} calendarios detectados. Elegí hasta 3 abajo y Guardá.`
+          );
+        }
+      } else {
+        setGoogleAuthStatus('');
+        setTestResult({ msg: `✗ ${res.error || 'No se pudo autorizar Google.'}`, ok: false });
+      }
+    } catch (e: any) {
+      setGoogleAuthStatus('');
+      setTestResult({ msg: `✗ Error OAuth: ${e.message || e}`, ok: false });
+    } finally {
+      setConnectingGoogle(false);
     }
   };
 
@@ -692,6 +745,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="text"
                       value={form.googleClientId}
                       onChange={(e) => setForm({ ...form, googleClientId: e.target.value })}
+                      placeholder="xxxxx.apps.googleusercontent.com"
                       className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4]"
                     />
                   </div>
@@ -706,15 +760,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[#a6adc8] font-medium mb-1">Refresh Token:</label>
-                    <input
-                      type="password"
-                      value={form.googleRefreshToken}
-                      onChange={(e) => setForm({ ...form, googleRefreshToken: e.target.value })}
-                      className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4] font-mono"
-                    />
+                  <div className="p-3 rounded-lg border border-[#f38ba8]/40 bg-[#f38ba8]/5 space-y-2">
+                    <p className="text-[11px] text-[#a6adc8]">
+                      Pegá Client ID + Secret (cliente OAuth tipo{' '}
+                      <span className="text-[#cdd6f4] font-semibold">TV and Limited Input devices</span>
+                      ) y tocá el botón. Se abre el navegador, autorizás, y el{' '}
+                      <span className="text-[#cdd6f4] font-semibold">refresh token se completa solo</span>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleConnectGoogle}
+                      disabled={connectingGoogle || !form.googleClientId || !form.googleClientSecret}
+                      className="px-3 py-1.5 bg-[#f38ba8]/25 hover:bg-[#f38ba8]/35 disabled:opacity-50 border border-[#f38ba8]/60 text-[#f38ba8] rounded font-semibold transition flex items-center gap-1.5"
+                    >
+                      <Link2 size={14} className={connectingGoogle ? 'animate-pulse' : ''} />
+                      {connectingGoogle ? 'Esperando autorización en Google…' : 'Conectar con Google'}
+                    </button>
+                    {googleAuthStatus && (
+                      <p className="text-[11px] text-[#cdd6f4]">{googleAuthStatus}</p>
+                    )}
+                    {form.googleRefreshToken ? (
+                      <p className="text-[11px] text-[#a6e3a1] flex items-center gap-1">
+                        <Check size={12} /> Refresh token presente (no hace falta pegarlo a mano)
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-[#6c7086]">
+                        Todavía no hay refresh token. Usá «Conectar con Google».
+                      </p>
+                    )}
                   </div>
+
+                  {/* Refresh token: auto-filled, collapsed/advanced */}
+                  <details className="text-[11px] text-[#6c7086]">
+                    <summary className="cursor-pointer hover:text-[#a6adc8]">
+                      Avanzado: ver / pegar refresh token manualmente
+                    </summary>
+                    <div className="mt-2">
+                      <label className="block text-[#a6adc8] font-medium mb-1">Refresh Token:</label>
+                      <input
+                        type="password"
+                        value={form.googleRefreshToken}
+                        onChange={(e) => setForm({ ...form, googleRefreshToken: e.target.value })}
+                        className="w-full bg-[#11111b] border border-[#313244] rounded p-2 text-[#cdd6f4] font-mono"
+                      />
+                    </div>
+                  </details>
 
                   {/* Calendars selector (Cal 1, Cal 2, Cal 3) with Dropdown & Custom Color */}
                   <div className="space-y-2 pt-2 border-t border-[#313244]">
