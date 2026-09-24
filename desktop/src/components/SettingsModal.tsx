@@ -336,6 +336,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="number"
                   min="0"
                   max="24"
+                  step="0.5"
                   value={form.worklogDailyTargetHours}
                   onChange={(e) => setForm({ ...form, worklogDailyTargetHours: parseFloat(e.target.value) || 8 })}
                   className="w-32 bg-[#11111b] border border-[#313244] rounded px-2.5 py-1.5 text-[#cdd6f4]"

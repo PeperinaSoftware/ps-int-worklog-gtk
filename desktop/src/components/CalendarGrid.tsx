@@ -109,15 +109,17 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
     }
   }
 
-  // Calculate day total seconds
+  const jiraSecForDay = (dayIndex: number) =>
+    jiraByDay[dayIndex].reduce((acc, w) => acc + w.durationSec, 0);
+
+  const clockifySecForDay = (dayIndex: number) =>
+    clockifyByDay[dayIndex].reduce((acc, c) => acc + c.durationSec, 0);
+
+  // Day total toward the daily goal
   const totalSecForDay = (dayIndex: number) => {
     let s = 0;
-    if (showJira) {
-      for (const w of jiraByDay[dayIndex]) s += w.durationSec;
-    }
-    if (showClockify && !showJira) {
-      for (const c of clockifyByDay[dayIndex]) s += c.durationSec;
-    }
+    if (showJira) s += jiraSecForDay(dayIndex);
+    if (showClockify) s += clockifySecForDay(dayIndex);
     return s;
   };
 
@@ -126,7 +128,8 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
     const m = Math.floor((sec % 3600) / 60);
     if (h > 0 && m > 0) return `${h}h ${m}m`;
     if (h > 0) return `${h}h`;
-    return `${m}m`;
+    if (m > 0) return `${m}m`;
+    return '0h';
   };
 
   const formatTimeHM = (ts: number) => {
@@ -221,32 +224,37 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             d.getMonth() === new Date().getMonth() &&
             d.getFullYear() === new Date().getFullYear();
 
+          const jiraSec = showJira ? jiraSecForDay(idx) : 0;
+          const clockSec = showClockify ? clockifySecForDay(idx) : 0;
           const totalSec = totalSecForDay(idx);
-          const targetSec = config.worklogDailyTargetHours * 3600;
+          const targetSec = (config.worklogDailyTargetHours || 8) * 3600;
           const isWk = isWeekend(idx);
           const isPastOrNow = isPastOrToday(idx);
+          const combined = isCombined;
 
           let goalBg = 'bg-[#1e1e2e]/30';
           let goalBorder = 'border-[#313244]';
           let goalTextColor = 'text-[#a6adc8]';
-          let goalText = `${formatHoursMinutes(totalSec)}`;
+          let goalMain = formatHoursMinutes(totalSec);
+          let goalDelta = '';
 
           if (totalSec >= targetSec) {
             goalBg = 'bg-[#a6e3a1]/15';
             goalBorder = 'border-[#a6e3a1]/40';
             goalTextColor = 'text-[#a6e3a1] font-bold';
-            goalText = `✓ ${formatHoursMinutes(totalSec)}`;
+            goalMain = `✓ ${formatHoursMinutes(totalSec)}`;
           } else if (totalSec > 0 && !isWk && isPastOrNow) {
             goalBg = 'bg-[#fab387]/15';
             goalBorder = 'border-[#fab387]/40';
             goalTextColor = 'text-[#fab387] font-semibold';
-            const diffH = Math.round((totalSec - targetSec) / 3600 * 10) / 10;
-            goalText = `${formatHoursMinutes(totalSec)} (${diffH}h)`;
+            const diffH = Math.round(((totalSec - targetSec) / 3600) * 10) / 10;
+            goalDelta = `(${diffH}h)`;
           } else if (totalSec === 0 && !isWk && isPastOrNow) {
             goalBg = 'bg-[#f38ba8]/10';
             goalBorder = 'border-[#f38ba8]/30';
             goalTextColor = 'text-[#f38ba8] font-medium';
-            goalText = `0h (-${config.worklogDailyTargetHours}h)`;
+            goalMain = '0h';
+            goalDelta = `(-${config.worklogDailyTargetHours || 8}h)`;
           }
 
           return (
@@ -274,11 +282,30 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 )}
               </div>
 
-              {/* Goal diff indicator */}
+              {/* Daily goal + Jira/Clockify split when both sources are enabled */}
               <div
-                className={`mt-1 px-1.5 py-0.5 rounded text-[11px] border ${goalBg} ${goalBorder} ${goalTextColor} flex items-center justify-center`}
+                className={`mt-1 px-1.5 py-0.5 rounded text-[10px] leading-tight border ${goalBg} ${goalBorder} ${goalTextColor}`}
+                title={
+                  combined
+                    ? `Total: ${formatHoursMinutes(totalSec)}\nJira: ${formatHoursMinutes(jiraSec)}\nClockify: ${formatHoursMinutes(clockSec)}`
+                    : undefined
+                }
               >
-                {goalText}
+                <div className="flex items-center justify-center gap-1 font-semibold">
+                  <span>{goalMain}</span>
+                  {goalDelta && <span className="opacity-90">{goalDelta}</span>}
+                </div>
+                {combined && (
+                  <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[9px] font-medium opacity-90">
+                    <span style={{ color: config.jira1BlockColor || '#89b4fa' }}>
+                      J {formatHoursMinutes(jiraSec)}
+                    </span>
+                    <span className="text-[#6c7086]">·</span>
+                    <span style={{ color: config.clockifyBlockColor || '#a6e3a1' }}>
+                      C {formatHoursMinutes(clockSec)}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           );
